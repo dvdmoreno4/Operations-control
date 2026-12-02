@@ -467,3 +467,9 @@ create table if not exists mt5_reports (
 );
 
 alter table mt5_reports enable row level security;
+
+------------------------------------------------------------------------------------------------
+-- Migration 011 (also in supabase/migrations/011_metodologia_proyectos.sql)
+------------------------------------------------------------------------------------------------
+
+alter table projects add column if not exists methodology jsonb not null default '{}';

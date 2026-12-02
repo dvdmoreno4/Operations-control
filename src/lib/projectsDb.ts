@@ -1,6 +1,7 @@
 // Server-only helpers for the projects API routes.
 
 import { ApiError, db, parseText, parseUuid, unwrap } from './api';
+import { sanitizeMethodology, type Methodology } from './methodology';
 import { isProjectStatus, memberProjectScores, type Project, type ProjectStatus } from './projects';
 
 export const PROJECT_NOT_FOUND = 'Proyecto no encontrado';
@@ -56,6 +57,7 @@ export async function loadProjects(memberId: string): Promise<Project[]> {
     description: String(row.description ?? ''),
     status: parseStatus(row.status),
     manualProgress: Number(row.manual_progress ?? 0),
+    methodology: sanitizeMethodology(row.methodology),
     createdAt: String(row.created_at),
     files: files
       .filter((f) => f.project_id === row.id)
@@ -66,13 +68,22 @@ export async function loadProjects(memberId: string): Promise<Project[]> {
   }));
 }
 
-/** The project row, or a 404. */
-export async function getProject(rawId: string): Promise<{ id: string; memberId: string; status: ProjectStatus; manualProgress: number }> {
+/** The project row, or a 404. '*' so it also works before migration 011 (no methodology column). */
+export async function getProject(
+  rawId: string,
+): Promise<{ id: string; memberId: string; status: ProjectStatus; manualProgress: number; methodology: Methodology; hasMethodologyColumn: boolean }> {
   const id = parseUuid(rawId, PROJECT_NOT_FOUND);
-  const rows = unwrap(await db().from('projects').select('id, member_id, status, manual_progress').eq('id', id)) as Row[];
+  const rows = unwrap(await db().from('projects').select('*').eq('id', id)) as Row[];
   const row = rows[0];
   if (!row) throw new ApiError(404, PROJECT_NOT_FOUND);
-  return { id, memberId: String(row.member_id), status: parseStatus(row.status), manualProgress: Number(row.manual_progress) };
+  return {
+    id,
+    memberId: String(row.member_id),
+    status: parseStatus(row.status),
+    manualProgress: Number(row.manual_progress),
+    methodology: sanitizeMethodology(row.methodology),
+    hasMethodologyColumn: 'methodology' in row,
+  };
 }
 
 export async function addEvent(projectId: string, status: ProjectStatus, progress: number) {

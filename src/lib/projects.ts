@@ -1,6 +1,7 @@
 // Project types, progress rules and the project score. Shared by API routes and the UI.
 
 import { PROJECTS_PER_SEMESTER_GOAL } from './goals';
+import { methodologyProgress, type Methodology } from './methodology';
 import { monthsOf, semesterOf } from './semester';
 
 export const PROJECT_STATUSES = ['propuesta', 'aceptado', 'produccion', 'culminado'] as const;
@@ -40,6 +41,8 @@ export type Project = {
   description: string;
   status: ProjectStatus;
   manualProgress: number;
+  /** Research methodology: approach and stages; its completed stages drive the progress. */
+  methodology: Methodology;
   createdAt: string;
   files: ProjectFile[];
   /** Oldest first. */
@@ -49,7 +52,9 @@ export type Project = {
 export const isProjectStatus = (value: unknown): value is ProjectStatus =>
   typeof value === 'string' && (PROJECT_STATUSES as readonly string[]).includes(value);
 
-export const progressOf = (status: ProjectStatus, manualProgress: number) => STATUS_INFO[status].progress ?? manualProgress;
+/** Progress of a project (0-100): from its research methodology stages and milestones. */
+export const progressOf = (status: ProjectStatus, manualProgress: number, methodology?: Methodology | null) =>
+  methodologyProgress(status, methodology, manualProgress);
 
 export type ProjectScore = {
   /** 0-100: progress toward the semester goal (PROJECTS_PER_SEMESTER_GOAL completed projects). */

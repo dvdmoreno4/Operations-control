@@ -9,7 +9,6 @@ import {
   COLLAB_BONUS_PER_PROJECT,
   MAX_COLLAB_BONUS,
   memberProjectScores,
-  MAX_MANUAL_PROGRESS,
   PROJECT_STATUSES,
   progressOf,
   STATUS_INFO,
@@ -19,6 +18,7 @@ import {
 import { DOCUMENTS_BUCKET, MAX_UPLOAD_BYTES } from '../../lib/storage';
 import { supabase } from '../../lib/supabase';
 import { Field, inputClass, primaryButton, rowAction, secondaryButton } from '../ui';
+import { MethodologyEditor } from './MethodologyEditor';
 
 type Props = {
   memberId: string;
@@ -232,9 +232,8 @@ function ProjectCard({
   onChanged: () => Promise<void>;
   onError: (error: unknown) => void;
 }) {
-  const [manual, setManual] = useState(project.manualProgress);
   const [busy, setBusy] = useState(false);
-  const progress = progressOf(project.status, project.status === 'propuesta' ? manual : project.manualProgress);
+  const progress = progressOf(project.status, project.manualProgress, project.methodology);
   const owned = project.memberId === viewerId;
   const canDelete = admin || (owned && project.status === 'propuesta');
 
@@ -284,31 +283,13 @@ function ProjectCard({
 
       <ProgressTrack status={project.status} progress={progress} />
 
-      {project.status === 'propuesta' && (
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex flex-1 items-center gap-2 text-xs">
-            <span className="text-ink/60">Avance</span>
-            <input
-              type="range"
-              min={0}
-              max={MAX_MANUAL_PROGRESS}
-              value={manual}
-              onChange={(e) => setManual(Number(e.target.value))}
-              className="flex-1 accent-[#283d8c]"
-              aria-label="Avance de la propuesta"
-            />
-            <span className="w-8 text-right tabular-nums">{manual}%</span>
-          </label>
-          <button
-            type="button"
-            className={secondaryButton}
-            disabled={busy || manual === project.manualProgress}
-            onClick={() => void patch({ manualProgress: manual })}
-          >
-            Guardar avance
-          </button>
-        </div>
-      )}
+      <MethodologyEditor
+        key={JSON.stringify(project.methodology)}
+        status={project.status}
+        methodology={project.methodology}
+        busy={busy}
+        onSave={(methodology) => patch({ methodology })}
+      />
 
       {admin && (
         <div className="flex flex-wrap items-center gap-1.5">

@@ -332,7 +332,7 @@ function MemberDetails({ data, member, extras }: { data: ReportData; member: Mem
           <BarRows
             rows={extras.projects.map((p) => ({
               label: `${p.name}${p.memberId === member.id ? '' : ' (colabora)'}`,
-              value: progressOf(p.status, p.manualProgress),
+              value: progressOf(p.status, p.manualProgress, p.methodology),
               color: STATUS_INFO[p.status].color,
             }))}
             footer={`Culminados: ${projectScores.owned.completedInSemester} en el semestre, ${projectScores.owned.completedInYear} en el año · plus por colaboración +${projectScores.collabBonus}`}
