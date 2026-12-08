@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { totalScore } from '../src/lib/kpis.ts';
-import { COLLAB_BONUS_PER_PROJECT, COLLABORATOR_SHARE, MAX_COLLAB_BONUS, memberProjectScores, projectScore, shareOf } from '../src/lib/projects.ts';
+import { COLLAB_BONUS_PER_PROJECT, COLLABORATOR_SHARE, MAX_COLLAB_BONUS, memberProjectScores, projectScore, quarterLabel, shareOf } from '../src/lib/projects.ts';
 
 const ev = (status, progress, at) => ({ status, progress, at });
 
@@ -35,6 +35,22 @@ test('projects completed in an earlier semester count for the year, not again fo
   assert.equal(result.completedInYear, 1);
 });
 
+test('goal is one completed project a quarter; earlier quarters count for the semester and year only', () => {
+  const augustDone = { name: 'A', events: [ev('aceptado', 50, '2026-07-10T10:00:00Z'), ev('culminado', 100, '2026-08-20T10:00:00Z')] };
+  const q3 = projectScore([augustDone], '2026-09');
+  assert.equal(q3.quarter, '2026-Q3');
+  assert.equal(q3.score, 100);
+  assert.equal(q3.completedInQuarter, 1);
+
+  const q4 = projectScore([augustDone], '2026-11');
+  assert.equal(q4.quarter, '2026-Q4');
+  assert.equal(q4.score, 0);
+  assert.equal(q4.completedInQuarter, 0);
+  assert.equal(q4.completedInSemester, 1);
+  assert.equal(q4.completedInYear, 1);
+  assert.equal(quarterLabel('2026-Q4'), 'Oct - Dic 2026');
+});
+
 test('projects created after the month do not count', () => {
   const later = { name: 'A', events: [ev('aceptado', 50, '2026-12-02T10:00:00Z')] };
   assert.equal(projectScore([later], '2026-11').score, 0);
@@ -63,7 +79,7 @@ test('collaborating adds a bonus on top of the central KPI; the project score co
 });
 
 test('the collaboration bonus is capped and adds to the total score', () => {
-  const done = (name) => ({ name, memberId: 'other', collaborators: [{ memberId: 'me', name: 'Yo' }], events: [ev('culminado', 100, '2026-09-01T10:00:00Z')] });
+  const done = (name) => ({ name, memberId: 'other', collaborators: [{ memberId: 'me', name: 'Yo' }], events: [ev('culminado', 100, '2026-10-01T10:00:00Z')] });
   const { collabBonus } = memberProjectScores([done('A'), done('B'), done('C')], 'me', '2026-11');
   assert.equal(collabBonus, MAX_COLLAB_BONUS);
   assert.equal(totalScore({ scoreOperational: 60, scoreProjects: 60, scoreScreenTime: 60, scoreExtra: 0, scoreCollab: 5 }), 65);

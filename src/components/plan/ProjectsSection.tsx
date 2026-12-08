@@ -1,14 +1,15 @@
-import { Download, FileText, Trash2, Upload, X } from 'lucide-react';
+import { Download, FileText, Pencil, Trash2, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api } from '../../lib/apiClient';
 import { cn } from '../../lib/cn';
-import { PROJECTS_PER_SEMESTER_GOAL, PROJECTS_PER_YEAR_GOAL } from '../../lib/goals';
+import { PROJECTS_PER_QUARTER_GOAL, PROJECTS_PER_SEMESTER_GOAL, PROJECTS_PER_YEAR_GOAL } from '../../lib/goals';
 import type { Member } from '../../lib/kpis';
 import { semesterLabel } from '../../lib/semester';
 import {
   COLLAB_BONUS_PER_PROJECT,
   MAX_COLLAB_BONUS,
   memberProjectScores,
+  quarterLabel,
   PROJECT_STATUSES,
   progressOf,
   STATUS_INFO,
@@ -79,7 +80,7 @@ export function ProjectsSection({ memberId, period, admin, members, onScoreChang
         <div className="rounded-lg border border-border px-3 py-2 text-xs">
           <div className="flex items-baseline justify-between">
             <span className="font-mono uppercase tracking-wider text-ink/60 text-[10px]">
-              Avance meta semestral · {semesterLabel(score.semester)}
+              Avance meta trimestral · {quarterLabel(score.quarter)}
             </span>
             <span className="text-sm font-semibold tabular-nums">
               {score.score}
@@ -90,11 +91,13 @@ export function ProjectsSection({ memberId, period, admin, members, onScoreChang
             <div className="h-full rounded-full bg-[#14b8a6]" style={{ width: `${score.score}%` }} />
           </div>
           <p className="mt-1.5 text-ink/60">
-            Meta: mínimo {PROJECTS_PER_SEMESTER_GOAL} proyecto propio culminado por semestre y {PROJECTS_PER_YEAR_GOAL} al año. Cada proyecto propio
-            activo suma su avance (50% aceptado, 75% producción, 100% culminado).
+            Meta: mínimo {PROJECTS_PER_QUARTER_GOAL} proyecto propio culminado por trimestre, {PROJECTS_PER_SEMESTER_GOAL} por semestre y{' '}
+            {PROJECTS_PER_YEAR_GOAL} al año. Cada proyecto propio activo en el trimestre suma su avance según la metodología (hasta 49% propuesta, 50-74%
+            aceptado, 75% producción, 100% culminado).
           </p>
           <p className="mt-1 font-semibold">
-            Culminados: {score.completedInSemester} de {PROJECTS_PER_SEMESTER_GOAL} en el semestre · {score.completedInYear} de {PROJECTS_PER_YEAR_GOAL} en{' '}
+            Culminados: {score.completedInQuarter} de {PROJECTS_PER_QUARTER_GOAL} en el trimestre · {score.completedInSemester} de{' '}
+            {PROJECTS_PER_SEMESTER_GOAL} en el semestre ({semesterLabel(score.semester)}) · {score.completedInYear} de {PROJECTS_PER_YEAR_GOAL} en{' '}
             {period.slice(0, 4)}
           </p>
           {scores && (
@@ -233,17 +236,21 @@ function ProjectCard({
   onError: (error: unknown) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const progress = progressOf(project.status, project.manualProgress, project.methodology);
   const owned = project.memberId === viewerId;
   const canDelete = admin || (owned && project.status === 'propuesta');
 
-  async function run(action: () => Promise<unknown>) {
+  /** Runs an action and reloads; false when it failed (the error is reported). */
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
     setBusy(true);
     try {
       await action();
       await onChanged();
+      return true;
     } catch (e) {
       onError(e);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -259,14 +266,35 @@ function ProjectCard({
   return (
     <li className="space-y-3 rounded-lg border border-border p-3">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold">{project.name}</p>
-          <p className="text-[11px] text-ink/60">
-            {owned ? 'Dueño del proyecto' : `Colaborador (suma plus al KPI central) · dueño: ${project.ownerName}`}
-          </p>
-          {project.description && <p className="whitespace-pre-wrap text-xs text-ink/70">{project.description}</p>}
-        </div>
+        {editing ? (
+          <EditProject
+            project={project}
+            busy={busy}
+            onCancel={() => setEditing(false)}
+            onSave={async (name, description) => {
+              if (await patch({ name, description })) setEditing(false);
+            }}
+          />
+        ) : (
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">{project.name}</p>
+            <p className="text-[11px] text-ink/60">
+              {owned ? 'Dueño del proyecto' : `Colaborador (suma plus al KPI central) · dueño: ${project.ownerName}`}
+            </p>
+            {project.description ? (
+              <p className="whitespace-pre-wrap text-xs text-ink/70">{project.description}</p>
+            ) : (
+              <p className="text-xs text-ink/40">Sin descripción.</p>
+            )}
+          </div>
+        )}
         <div className="flex shrink-0 items-center gap-1">
+          {!editing && (
+            <button type="button" className={cn(secondaryButton, 'flex items-center gap-1 py-1')} onClick={() => setEditing(true)} disabled={busy}>
+              <Pencil className="size-3" aria-hidden />
+              Editar
+            </button>
+          )}
           <span
             className="rounded-full px-2 py-0.5 text-[10px] font-semibold text-white"
             style={{ backgroundColor: STATUS_INFO[project.status].color }}
@@ -318,6 +346,46 @@ function ProjectCard({
   );
 }
 
+/** Inline form to change a project's name and description. */
+function EditProject({
+  project,
+  busy,
+  onCancel,
+  onSave,
+}: {
+  project: Project;
+  busy: boolean;
+  onCancel: () => void;
+  onSave: (name: string, description: string) => Promise<void>;
+}) {
+  const [name, setName] = useState(project.name);
+  const [description, setDescription] = useState(project.description);
+  return (
+    <form
+      className="min-w-0 flex-1 space-y-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void onSave(name, description);
+      }}
+    >
+      <Field label="Nombre del proyecto">
+        <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required autoFocus />
+      </Field>
+      <Field label="Descripción">
+        <textarea className={inputClass} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
+      </Field>
+      <div className="flex gap-2">
+        <button type="submit" className={primaryButton} disabled={busy || !name.trim()}>
+          {busy ? 'Guardando...' : 'Guardar'}
+        </button>
+        <button type="button" className={secondaryButton} onClick={onCancel}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function Collaborators({
   project,
   members,
@@ -327,7 +395,7 @@ function Collaborators({
   project: Project;
   members: Member[];
   busy: boolean;
-  run: (action: () => Promise<unknown>) => Promise<void>;
+  run: (action: () => Promise<unknown>) => Promise<unknown>;
 }) {
   const taken = new Set([project.memberId, ...project.collaborators.map((c) => c.memberId)]);
   const candidates = members.filter((m) => !taken.has(m.id)).sort((a, b) => a.name.localeCompare(b.name));
@@ -382,7 +450,7 @@ function ProjectFiles({
 }: {
   project: Project;
   busy: boolean;
-  run: (action: () => Promise<unknown>) => Promise<void>;
+  run: (action: () => Promise<unknown>) => Promise<unknown>;
 }) {
   const input = useRef<HTMLInputElement>(null);
 

@@ -6,9 +6,10 @@ export const SCREEN_HOURS_GOAL = 140;
 /** Interactive Brokers: minimum return a year, in %. */
 export const ANNUAL_RETURN_GOAL_PCT = 25;
 
-/** Projects: completed projects a semester and a year. */
-export const PROJECTS_PER_SEMESTER_GOAL = 1;
-export const PROJECTS_PER_YEAR_GOAL = 2;
+/** Projects: completed projects a quarter, a semester and a year. The score tracks the quarter. */
+export const PROJECTS_PER_QUARTER_GOAL = 1;
+export const PROJECTS_PER_SEMESTER_GOAL = 2;
+export const PROJECTS_PER_YEAR_GOAL = 4;
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
 

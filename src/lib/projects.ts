@@ -1,6 +1,6 @@
 // Project types, progress rules and the project score. Shared by API routes and the UI.
 
-import { PROJECTS_PER_SEMESTER_GOAL } from './goals';
+import { PROJECTS_PER_QUARTER_GOAL } from './goals';
 import { methodologyProgress, type Methodology } from './methodology';
 import { monthsOf, semesterOf } from './semester';
 
@@ -57,12 +57,16 @@ export const progressOf = (status: ProjectStatus, manualProgress: number, method
   methodologyProgress(status, methodology, manualProgress);
 
 export type ProjectScore = {
-  /** 0-100: progress toward the semester goal (PROJECTS_PER_SEMESTER_GOAL completed projects). */
+  /** 0-100: progress toward the quarter goal (PROJECTS_PER_QUARTER_GOAL completed project). */
   score: number;
+  /** Quarter of the score, e.g. "2026-Q4". */
+  quarter: string;
   /** Semester of the score, e.g. "2026-H2". */
   semester: string;
   /** Sum of share x progress of the projects counted, in "project %" (100 = one full project). */
   points: number;
+  /** Projects completed in the quarter, weighted by share. */
+  completedInQuarter: number;
   /** Projects completed in the semester, weighted by share. */
   completedInSemester: number;
   /** Projects completed in the calendar year, weighted by share. */
@@ -93,21 +97,32 @@ const completedAt = (events: ProjectEvent[]) => {
   return event ? Date.parse(event.at) : null;
 };
 
+/** "2026-11" -> "2026-Q4". */
+export const quarterOf = (period: string) => `${period.slice(0, 4)}-Q${Math.ceil(Number(period.slice(5, 7)) / 3)}`;
+
+/** "2026-Q4" -> "Oct - Dic 2026". */
+export function quarterLabel(quarter: string): string {
+  const [year, q] = quarter.split('-Q');
+  return `${['Ene - Mar', 'Abr - Jun', 'Jul - Sep', 'Oct - Dic'][Number(q) - 1]} ${year}`;
+}
+
 /**
- * Project score (0-100) as of the end of a month, against the goal of PROJECTS_PER_SEMESTER_GOAL
- * completed projects a semester (2 a year): every project active in that semester counts its
- * progress at the end of the month (50 aceptado, 75 produccion, 100 culminado), times its share
- * (1 owner, COLLABORATOR_SHARE collaborator). Projects completed before the semester began do not
- * count again. 100 = the semester goal reached.
+ * Project score (0-100) as of the end of a month, against the goal of PROJECTS_PER_QUARTER_GOAL
+ * completed project a quarter (2 a semester, 4 a year): every project active in that quarter counts
+ * its progress at the end of the month (16-49 proposal, 50-74 accepted, 75 production, 100
+ * completed), times its share. Projects completed before the quarter began do not count again for
+ * the score, but they do in the semester and year totals. 100 = the quarter goal reached.
  */
 export function projectScore(projects: (Pick<Project, 'name' | 'events'> & { share?: number })[], period: string): ProjectScore {
+  const quarter = quarterOf(period);
+  const quarterStart = Date.UTC(Number(period.slice(0, 4)), (Number(quarter.slice(-1)) - 1) * 3, 1);
   const semester = semesterOf(period);
   const semesterStart = monthStart(monthsOf(semester)[0]);
   const end = monthEnd(period);
-  const year = period.slice(0, 4);
-  const yearStart = Date.UTC(Number(year), 0, 1);
+  const yearStart = Date.UTC(Number(period.slice(0, 4)), 0, 1);
 
   let points = 0;
+  let completedInQuarter = 0;
   let completedInSemester = 0;
   let completedInYear = 0;
   const counted: ProjectScore['counted'] = [];
@@ -120,22 +135,22 @@ export function projectScore(projects: (Pick<Project, 'name' | 'events'> & { sha
     if (!last) continue;
 
     const done = completedAt(history);
-    if (done !== null && done < semesterStart) {
-      if (done >= yearStart) completedInYear += share;
-      continue;
-    }
     if (done !== null) {
-      completedInSemester += share;
       if (done >= yearStart) completedInYear += share;
+      if (done >= semesterStart) completedInSemester += share;
+      if (done >= quarterStart) completedInQuarter += share;
+      else continue;
     }
     points += last.progress * share;
     counted.push({ project: project.name, progress: last.progress, share });
   }
 
   return {
-    score: Math.min(100, round1(points / PROJECTS_PER_SEMESTER_GOAL)),
+    score: Math.min(100, round1(points / PROJECTS_PER_QUARTER_GOAL)),
+    quarter,
     semester,
     points: round1(points),
+    completedInQuarter: round1(completedInQuarter),
     completedInSemester: round1(completedInSemester),
     completedInYear: round1(completedInYear),
     counted,
@@ -144,9 +159,9 @@ export function projectScore(projects: (Pick<Project, 'name' | 'events'> & { sha
 
 /**
  * Member's scores from projects for a month: the project score counts only the projects they own
- * (goal: one completed a semester); collaborating on other members' projects adds a bonus on top of
+ * (goal: one completed a quarter); collaborating on other members' projects adds a bonus on top of
  * the central KPI, COLLAB_BONUS_PER_PROJECT per project at its progress (50% -> +2.5), capped at
- * MAX_COLLAB_BONUS. Projects completed before the semester began do not count.
+ * MAX_COLLAB_BONUS. Projects completed before the quarter began do not count.
  */
 export function memberProjectScores(
   projects: Pick<Project, 'name' | 'events' | 'memberId' | 'collaborators'>[],

@@ -21,7 +21,7 @@ type Props = {
   status: ProjectStatus;
   methodology: Methodology;
   busy: boolean;
-  onSave: (methodology: Methodology) => Promise<void>;
+  onSave: (methodology: Methodology) => Promise<unknown>;
 };
 
 /** Progress a stage brings when completed, e.g. "16%" for the first proposal stage. */

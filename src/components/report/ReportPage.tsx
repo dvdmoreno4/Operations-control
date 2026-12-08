@@ -144,7 +144,7 @@ function Report() {
 
       <footer className="border-t border-border pt-3 text-[10px] text-ink/50">
         KPI central = promedio de resultados operativos, proyectos y tiempo en pantalla (1/3 cada uno), más el plus de actividades extraordinarias y
-        de colaboración en proyectos (0 a 100). Metas: rentabilidad mínima 25% anual, 140 h de pantalla al mes, 1 proyecto culminado por semestre.
+        de colaboración en proyectos (0 a 100). Metas: rentabilidad mínima 25% anual, 140 h de pantalla al mes, proyectos culminados 1 por trimestre, 2 por semestre y 4 al año.
       </footer>
     </article>
   );
@@ -325,7 +325,7 @@ function MemberDetails({ data, member, extras }: { data: ReportData; member: Mem
         </div>
       </Section>
 
-      <Section title={`Proyectos · avance meta semestral ${projectScores.owned.score} / 100`}>
+      <Section title={`Proyectos · avance meta trimestral ${projectScores.owned.score} / 100`}>
         {extras.projects.length === 0 ? (
           <p className="text-xs text-ink/60">Sin proyectos.</p>
         ) : (
@@ -335,7 +335,7 @@ function MemberDetails({ data, member, extras }: { data: ReportData; member: Mem
               value: progressOf(p.status, p.manualProgress, p.methodology),
               color: STATUS_INFO[p.status].color,
             }))}
-            footer={`Culminados: ${projectScores.owned.completedInSemester} en el semestre, ${projectScores.owned.completedInYear} en el año · plus por colaboración +${projectScores.collabBonus}`}
+            footer={`Culminados: ${projectScores.owned.completedInQuarter} de 1 en el trimestre, ${projectScores.owned.completedInSemester} de 2 en el semestre, ${projectScores.owned.completedInYear} de 4 en el año · plus por colaboración +${projectScores.collabBonus}`}
           />
         )}
       </Section>
