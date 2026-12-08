@@ -67,7 +67,7 @@ function Report() {
         const inScope = (m: Member) =>
           target ? m.id === target.id : query.department ? memberDepartment(m) === query.department : areaOfStation(m.stationId) === 'operaciones';
         setMember(target);
-        setData(buildReport(members, kpis.records, query.period, inScope));
+        setData(buildReport(members, kpis.records, query.period, inScope, kpis.evaluations));
 
         if (target) {
           const [projects, activities, requests, ib, mt5] = await Promise.all([

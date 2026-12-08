@@ -1,5 +1,6 @@
 import { ApiError, db, jsonBody, parseNumber, parsePeriod, parseText, parseUuid, route, unwrap } from '@/src/lib/api';
-import { recordFromRow, rowFromValues, type KpiRecord, type KpiValues } from '@/src/lib/kpis';
+import { loadEvaluations } from '@/src/lib/evaluationsDb';
+import { recordFromRow, rowFromValues, type DiscretionaryEvaluation, type KpiRecord, type KpiValues } from '@/src/lib/kpis';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,10 +8,14 @@ type Context = { params: Promise<{ id: string }> };
 
 const NOT_FOUND = 'Miembro no encontrado';
 
-export const GET = route<Context>(async (_req, { params }): Promise<{ records: KpiRecord[] }> => {
+/** Monthly KPI records of a member, plus the administrator's semester evaluations. */
+export const GET = route<Context>(async (_req, { params }): Promise<{ records: KpiRecord[]; evaluations: DiscretionaryEvaluation[] }> => {
   const id = parseUuid((await params).id, NOT_FOUND);
-  const rows = unwrap(await db().from('kpi_records').select('*').eq('member_id', id).order('period', { ascending: false }));
-  return { records: rows.map(recordFromRow) };
+  const [rows, evaluations] = await Promise.all([
+    db().from('kpi_records').select('*').eq('member_id', id).order('period', { ascending: false }),
+    loadEvaluations({ memberId: id }),
+  ]);
+  return { records: unwrap(rows).map(recordFromRow), evaluations };
 });
 
 /** Creates or replaces the KPI record of one month. */

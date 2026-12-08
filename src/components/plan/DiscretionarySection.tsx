@@ -1,33 +1,32 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../../lib/apiClient';
-import type { KpiRecord } from '../../lib/kpis';
-import { DISCRETIONARY_SEGMENT } from '../../lib/kpis';
+import { DISCRETIONARY_SEGMENT, type DiscretionaryEvaluation } from '../../lib/kpis';
+import { semesterLabel } from '../../lib/semester';
 import { inputClass, primaryButton, secondaryButton } from '../ui';
 
 type Props = {
   memberId: string;
-  /** Month evaluated, YYYY-MM, and its display name. */
-  period: string;
-  monthText: string;
-  record: KpiRecord | undefined;
+  /** Semester evaluated, YYYY-H1 | YYYY-H2. */
+  semester: string;
+  evaluation: DiscretionaryEvaluation | undefined;
   admin: boolean;
-  /** Desarrollo members: their area KPIs are not defined yet, so the score is not in a central KPI. */
+  /** Desarrollo members: their area KPIs are not defined yet, so the score is not in a semester KPI. */
   devArea: boolean;
   onSaved: () => Promise<void>;
   onError: (error: unknown) => void;
 };
 
-/** Administrator's discretionary KPI (0-100) of the month, with a note. Read-only for the team. */
-export function DiscretionarySection({ memberId, period, monthText, record, admin, devArea, onSaved, onError }: Props) {
-  const current = record?.scoreDiscretionary ?? null;
+/** Administrator's discretionary evaluation (0-100) of the semester, with a note. Read-only for the team. */
+export function DiscretionarySection({ memberId, semester, evaluation, admin, devArea, onSaved, onError }: Props) {
+  const current = evaluation?.score ?? null;
   const [score, setScore] = useState(current === null ? '' : String(current));
-  const [note, setNote] = useState(record?.discretionaryNote ?? '');
+  const [note, setNote] = useState(evaluation?.note ?? '');
   const [busy, setBusy] = useState(false);
 
   async function save(next: number | null) {
     setBusy(true);
     try {
-      await api(`/api/members/${memberId}/discretionary`, 'PUT', { period, score: next, note: next === null ? '' : note });
+      await api(`/api/members/${memberId}/discretionary`, 'PUT', { semester, score: next, note: next === null ? '' : note });
       await onSaved();
     } catch (e) {
       onError(e);
@@ -45,15 +44,13 @@ export function DiscretionarySection({ memberId, period, monthText, record, admi
     <div className="space-y-3 text-xs">
       <p className="text-ink/60">
         {devArea
-          ? 'Calificación de 0 a 100 que pone el administrador cada mes. Se integrará en los KPIs del área de Desarrollo cuando se definan.'
-          : 'Calificación de 0 a 100 que pone el administrador cada mes. Es uno de los cuatro componentes del KPI central (25%); si un mes no se evalúa, el KPI central se calcula con los otros tres.'}
+          ? 'Calificación de 0 a 100 que pone el administrador una vez por semestre. Se integrará en los KPIs del área de Desarrollo cuando se definan.'
+          : 'Calificación de 0 a 100 que pone el administrador una vez por semestre. Solo cuenta en el KPI semestral, como uno de sus cuatro componentes (25%); los KPIs mensuales no la incluyen. Sin evaluación, el KPI semestral se calcula con los otros tres.'}
       </p>
 
       <div className="rounded-lg border border-border px-3 py-2">
         <div className="flex items-baseline justify-between">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-ink/60">
-            Evaluación de <span className="capitalize">{monthText}</span>
-          </span>
+          <span className="text-[10px] font-mono uppercase tracking-wider text-ink/60">Semestre {semesterLabel(semester)}</span>
           <span className="text-lg font-semibold tabular-nums">
             {current ?? 'Sin evaluar'}
             {current !== null && <span className="text-xs font-normal text-ink/50"> / 100</span>}
@@ -64,7 +61,7 @@ export function DiscretionarySection({ memberId, period, monthText, record, admi
             <div className="h-full rounded-full" style={{ width: `${current}%`, backgroundColor: DISCRETIONARY_SEGMENT.color }} />
           </div>
         )}
-        {record?.discretionaryNote && <p className="mt-2 whitespace-pre-wrap text-ink/70">{record.discretionaryNote}</p>}
+        {evaluation?.note && <p className="mt-2 whitespace-pre-wrap text-ink/70">{evaluation.note}</p>}
       </div>
 
       {admin ? (
@@ -78,7 +75,7 @@ export function DiscretionarySection({ memberId, period, monthText, record, admi
               value={score === '' ? 0 : Number(score)}
               onChange={(e) => setScore(e.target.value)}
               className="min-w-40 flex-1 accent-[#283d8c]"
-              aria-label="Calificación discrecional"
+              aria-label="Calificación discrecional del semestre"
             />
             <input
               className={`${inputClass} w-20`}
@@ -103,7 +100,7 @@ export function DiscretionarySection({ memberId, period, monthText, record, admi
           />
           <div className="flex gap-2">
             <button type="submit" className={primaryButton} disabled={busy || score === ''}>
-              {busy ? 'Guardando...' : 'Guardar evaluación'}
+              {busy ? 'Guardando...' : 'Guardar evaluación del semestre'}
             </button>
             {current !== null && (
               <button
@@ -111,7 +108,7 @@ export function DiscretionarySection({ memberId, period, monthText, record, admi
                 className={secondaryButton}
                 disabled={busy}
                 onClick={() => {
-                  if (window.confirm('¿Quitar la evaluación de este mes?')) void save(null);
+                  if (window.confirm('¿Quitar la evaluación de este semestre?')) void save(null);
                 }}
               >
                 Quitar evaluación

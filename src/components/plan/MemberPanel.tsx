@@ -14,6 +14,7 @@ import {
   memberDepartment,
   SCORE_SEGMENTS,
   totalScore,
+  type DiscretionaryEvaluation,
   type KpiRecord,
   type KpiValues,
   type Member,
@@ -27,6 +28,7 @@ import { ScoreBar } from './ScoreBar';
 import { SemesterProgress } from './StatsPanels';
 import { cn } from '../../lib/cn';
 import { average, monthsOf, semesterLabel, semesterOf } from '../../lib/semester';
+import { aggregateByMember } from '../../lib/stats';
 
 type Shared = { onChanged: () => Promise<void>; onError: (error: unknown) => void };
 
@@ -108,11 +110,15 @@ function AssignForm({ stationId, onChanged, onError }: Shared & { stationId: str
 function MemberFile({ member, members, admin, onChanged, onError }: Shared & { member: Member; members: Member[]; admin: boolean }) {
   const [editing, setEditing] = useState(false);
   const [records, setRecords] = useState<KpiRecord[] | null>(null);
+  /** Administrator's semester evaluations of this member. */
+  const [evaluations, setEvaluations] = useState<DiscretionaryEvaluation[]>([]);
   const [period, setPeriod] = useState(member.latestPeriod ?? currentMonth());
 
   const loadRecords = useCallback(async () => {
     try {
-      setRecords((await api<{ records: KpiRecord[] }>(`/api/members/${member.id}/kpis`)).records);
+      const data = await api<{ records: KpiRecord[]; evaluations?: DiscretionaryEvaluation[] }>(`/api/members/${member.id}/kpis`);
+      setEvaluations(data.evaluations ?? []);
+      setRecords(data.records);
     } catch (e) {
       onError(e);
     }
@@ -210,23 +216,24 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
     </Collapsible>
   );
 
-  // Administrator's discretionary KPI (0-100): every member, in both areas.
+  // Administrator's discretionary evaluation (0-100), once per semester: every member, in both areas.
+  const semester = semesterOf(period);
+  const evaluation = evaluations.find((e) => e.semester === semester);
   const discretionary = (
     <Collapsible
-      title="Evaluación del administrador (KPI discrecional)"
+      title={`Evaluación semestral del administrador · ${semesterLabel(semester)}`}
       icon={ShieldCheck}
       summary={
         <span className="rounded-full bg-border/50 px-2 py-0.5 font-semibold tabular-nums text-ink">
-          {record?.scoreDiscretionary != null ? `${record.scoreDiscretionary} / 100` : 'Sin evaluar'}
+          {evaluation ? `${evaluation.score} / 100` : 'Sin evaluar'}
         </span>
       }
     >
       <DiscretionarySection
-        key={`${period}-${record?.scoreDiscretionary ?? 'x'}`}
+        key={`${semester}-${evaluation?.score ?? 'x'}-${evaluation?.note ?? ''}`}
         memberId={member.id}
-        period={period}
-        monthText={monthLabel(period)}
-        record={record}
+        semester={semester}
+        evaluation={evaluation}
         admin={admin}
         devArea={isDev}
         onSaved={refresh}
@@ -259,7 +266,7 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
       ) : (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <div className="rounded-xl border border-border p-4">
-            <SemesterKpi records={records} period={period} onSelect={setPeriod} />
+            <SemesterKpi records={records} period={period} evaluation={evaluation} onSelect={setPeriod} />
           </div>
           <MonthSummary values={values} period={period} hasRecord={Boolean(record)} />
         </div>
@@ -366,20 +373,6 @@ function MonthSummary({ values, period, hasRecord }: { values: KpiValues & { sco
             <span className="text-right font-semibold tabular-nums">{values[segment.key]}</span>
           </li>
         ))}
-        <li className="grid grid-cols-[9rem_1fr_2.5rem] items-center gap-2">
-          <span className="flex items-center gap-1.5 truncate text-ink/70">
-            <span className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: DISCRETIONARY_SEGMENT.color }} />
-            Evaluación admin.
-          </span>
-          {values.scoreDiscretionary != null ? (
-            <div className="h-1.5 overflow-hidden rounded-full bg-border/60" aria-hidden>
-              <div className="h-full rounded-full" style={{ width: `${values.scoreDiscretionary}%`, backgroundColor: DISCRETIONARY_SEGMENT.color }} />
-            </div>
-          ) : (
-            <span className="text-[11px] text-ink/50">Sin evaluar (no cuenta)</span>
-          )}
-          <span className="text-right font-semibold tabular-nums">{values.scoreDiscretionary ?? '-'}</span>
-        </li>
       </ul>
       <p className="border-t border-border pt-2 text-[11px] text-ink/60">
         KPI central {central}
@@ -395,18 +388,39 @@ function MonthSummary({ values, period, hasRecord }: { values: KpiValues & { sco
   );
 }
 
-/** Individual semester KPI: average of the months with a record, semester progress and a strip per month. */
-function SemesterKpi({ records, period, onSelect }: { records: KpiRecord[]; period: string; onSelect: (period: string) => void }) {
+/**
+ * Individual semester KPI: the semester averages of operativa, proyectos and pantalla plus, when there is
+ * one, the administrator's semester evaluation (25% each), with the bonuses on top. Strip per month.
+ */
+function SemesterKpi({
+  records,
+  period,
+  evaluation,
+  onSelect,
+}: {
+  records: KpiRecord[];
+  period: string;
+  evaluation: DiscretionaryEvaluation | undefined;
+  onSelect: (period: string) => void;
+}) {
   const semester = semesterOf(period);
   const months = monthsOf(semester);
   const byMonth = new Map(records.map((r) => [r.period, totalScore(r)]));
-  const avgScore = average(months.map((m) => byMonth.get(m)));
+  const inSemester = records.filter((r) => months.includes(r.period)).map((r) => ({ ...r, memberId: 'self' }));
+  const [aggregate] = aggregateByMember(inSemester, evaluation ? [{ ...evaluation, memberId: 'self' }] : []);
+  const avgScore = aggregate ? totalScore(aggregate) : null;
 
   return (
     <div className="space-y-2">
       <h4 className="text-[11px] font-mono uppercase tracking-widest text-accent">KPI semestral · {semesterLabel(semester)}</h4>
       <p className="text-[11px] text-ink/50">Pulsa un mes para ver su KPI mensual.</p>
       <SemesterProgress semester={semester} avgScore={avgScore} />
+      <p className="flex items-center gap-1.5 text-[11px] text-ink/60">
+        <span className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: DISCRETIONARY_SEGMENT.color }} />
+        {evaluation
+          ? `Incluye la evaluación del administrador: ${evaluation.score} / 100 (25%).`
+          : 'Evaluación del administrador pendiente: no cuenta hasta que se ponga.'}
+      </p>
       <div className="grid grid-cols-6 gap-1" role="group" aria-label="Meses del semestre">
         {months.map((m) => {
           const score = byMonth.get(m);

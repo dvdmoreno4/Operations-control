@@ -1,4 +1,5 @@
-import { ApiError, db, jsonBody, parseNumber, parsePeriod, parseText, parseUuid, requireAdmin, route, unwrap } from '@/src/lib/api';
+import { ApiError, db, jsonBody, parseNumber, parseText, parseUuid, requireAdmin, route, unwrap } from '@/src/lib/api';
+import { isSemester } from '@/src/lib/semester';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,26 +8,31 @@ type Context = { params: Promise<{ id: string }> };
 const NOT_FOUND = 'Miembro no encontrado';
 
 /**
- * Administrator's discretionary KPI of a member's month: a 0-100 score and a note. score null
- * removes the evaluation (the central KPI then averages the other components). Admins only.
+ * Administrator's discretionary evaluation of a member for one semester (YYYY-H1 | YYYY-H2): a 0-100
+ * score and a note. score null removes it (the semester KPI then averages the other components).
+ * Admins only.
  */
 export const PUT = route<Context>(async (req, { params }) => {
   requireAdmin(req);
   const memberId = parseUuid((await params).id, NOT_FOUND);
   const body = await jsonBody(req);
-  const period = parsePeriod(body.period);
+  if (typeof body.semester !== 'string' || !isSemester(body.semester)) throw new ApiError(400, 'El semestre no es válido');
+  const semester = body.semester;
   const score = body.score === null ? null : parseNumber(body.score, 'La calificación', { min: 0, max: 100 });
-  const note = parseText(body.note, 'El comentario', { max: 2000 });
+  const note = score === null ? '' : parseText(body.note, 'El comentario', { max: 2000 });
 
   const client = db();
   if (unwrap(await client.from('members').select('id').eq('id', memberId)).length === 0) throw new ApiError(404, NOT_FOUND);
-  const { error } = await client
-    .from('kpi_records')
-    .upsert({ member_id: memberId, period, score_discretionary: score, discretionary_note: note, updated_at: new Date().toISOString() })
-    .select('member_id');
+  const table = client.from('discretionary_evaluations');
+  const { error } =
+    score === null
+      ? await table.delete().eq('member_id', memberId).eq('semester', semester)
+      : await table
+          .upsert({ member_id: memberId, semester, score, note, updated_at: new Date().toISOString() })
+          .select('member_id');
   if (error) {
     console.error(error.message);
-    throw new ApiError(500, /score_discretionary|discretionary_note/.test(error.message) ? 'Falta ejecutar la migración 013 en Supabase' : 'Error de base de datos');
+    throw new ApiError(500, /discretionary_evaluations/.test(error.message) ? 'Falta ejecutar la migración 014 en Supabase' : 'Error de base de datos');
   }
   return { ok: true };
 });

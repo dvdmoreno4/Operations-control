@@ -1,4 +1,5 @@
 import { ApiError, db, parsePeriod, route, unwrap } from '@/src/lib/api';
+import { loadEvaluations } from '@/src/lib/evaluationsDb';
 import { recordFromRow } from '@/src/lib/kpis';
 import { isSemester, monthsOf } from '@/src/lib/semester';
 import type { PeriodKpis } from '@/src/lib/stats';
@@ -21,7 +22,12 @@ export const GET = route(async (req): Promise<PeriodKpis> => {
     const rows = unwrap(
       await client.from('kpi_records').select('*').gte('period', `${months[0]}-01`).lte('period', `${months.at(-1)}-01`),
     );
-    return { period: semester, periods, records: rows.map((row) => ({ ...recordFromRow(row), memberId: String(row.member_id) })) };
+    return {
+      period: semester,
+      periods,
+      records: rows.map((row) => ({ ...recordFromRow(row), memberId: String(row.member_id) })),
+      evaluations: await loadEvaluations({ semester }),
+    };
   }
 
   const requested = req.nextUrl.searchParams.get('period');

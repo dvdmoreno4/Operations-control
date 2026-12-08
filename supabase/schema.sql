@@ -497,3 +497,18 @@ alter table kpi_records add column if not exists score_discretionary numeric(5, 
   check (score_discretionary is null or score_discretionary between 0 and 100);
 alter table kpi_records add column if not exists discretionary_note text not null default ''
   check (length(discretionary_note) <= 2000);
+
+------------------------------------------------------------------------------------------------
+-- Migration 014 (also in supabase/migrations/014_evaluacion_semestral.sql)
+------------------------------------------------------------------------------------------------
+
+create table if not exists discretionary_evaluations (
+  member_id uuid not null references members (id) on delete cascade,
+  semester text not null check (semester ~ '^\d{4}-H[12]$'),
+  score numeric(5, 2) not null check (score between 0 and 100),
+  note text not null default '' check (length(note) <= 2000),
+  updated_at timestamptz not null default now(),
+  primary key (member_id, semester)
+);
+
+alter table discretionary_evaluations enable row level security;

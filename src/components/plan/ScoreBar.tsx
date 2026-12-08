@@ -62,16 +62,19 @@ export function ScoreBar({ values }: { values: KpiValues & { scoreCollab?: numbe
             </div>
           </li>
         ))}
-        <li className="rounded-lg border border-border px-3 py-2">
-          <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-ink/60">
-            <span className="size-2 rounded-sm" style={{ backgroundColor: DISCRETIONARY_SEGMENT.color }} />
-            {DISCRETIONARY_SEGMENT.label}
-          </div>
-          <div className="mt-1 text-sm font-semibold tabular-nums">
-            {discretionary === null ? 'Sin evaluar' : pct(discretionary)}
-            <span className="text-xs font-normal text-ink/50">{discretionary === null ? ' · no cuenta este mes' : ` · peso ${weightText}`}</span>
-          </div>
-        </li>
+        {/* The administrator's evaluation is semester-only, so it only shows on semester aggregates. */}
+        {discretionary !== null && (
+          <li className="rounded-lg border border-border px-3 py-2">
+            <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-ink/60">
+              <span className="size-2 rounded-sm" style={{ backgroundColor: DISCRETIONARY_SEGMENT.color }} />
+              {DISCRETIONARY_SEGMENT.label}
+            </div>
+            <div className="mt-1 text-sm font-semibold tabular-nums">
+              {pct(discretionary)}
+              <span className="text-xs font-normal text-ink/50"> · peso {weightText} (semestral)</span>
+            </div>
+          </li>
+        )}
         <li className="rounded-lg border border-border px-3 py-2">
           <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-ink/60">
             <span className="size-2 rounded-sm" style={{ backgroundColor: BONUS_COLOR }} />

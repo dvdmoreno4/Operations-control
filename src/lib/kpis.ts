@@ -61,20 +61,29 @@ export type KpiValues = {
  * period is the month as YYYY-MM. screenHours: hours registered for the month, when any.
  * scoreCollab: bonus for collaborating on other members' projects, added to the central KPI;
  * computed from the projects, never typed in the KPI form.
- * scoreDiscretionary: 0-100 set by an administrator (null = not evaluated), with its note; only the
- * admin route writes them, never the KPI form.
+ * scoreDiscretionary: the administrator's semester evaluation (0-100, null = not evaluated). Monthly
+ * records never carry it; only semester aggregates (aggregateByMember) do.
  */
 export type KpiRecord = KpiValues & {
   period: string;
   screenHours?: number | null;
   scoreCollab?: number;
   scoreDiscretionary?: number | null;
-  discretionaryNote?: string;
 };
 
+/** Administrator's discretionary evaluation of one member for one semester (YYYY-H1 | YYYY-H2). */
+export type DiscretionaryEvaluation = { memberId: string; semester: string; score: number; note: string };
+
+export const evaluationFromRow = (row: Record<string, unknown>): DiscretionaryEvaluation => ({
+  memberId: String(row.member_id),
+  semester: String(row.semester),
+  score: Number(row.score),
+  note: String(row.note ?? ''),
+});
+
 /**
- * Measured segments of the central KPI. With the administrator's discretionary score the central KPI
- * is the plain average of the four (25% each); a month without it averages these three (1/3 each).
+ * Measured segments of the central KPI. The monthly KPI averages these three (1/3 each); the semester
+ * KPI adds the administrator's semester evaluation as a fourth component (25% each) when there is one.
  */
 export const SCORE_SEGMENTS = [
   { key: 'scoreOperational', label: 'Resultados operativos', weight: 1 / 3, color: '#283d8c' },
@@ -148,8 +157,6 @@ export function recordFromRow(row: Row): KpiRecord {
     scoreScreenTime: n('score_screen_time'),
     scoreExtra: n('score_extra'),
     scoreCollab: n('score_collab'),
-    scoreDiscretionary: row.score_discretionary === null || row.score_discretionary === undefined ? null : Number(row.score_discretionary),
-    discretionaryNote: String(row.discretionary_note ?? ''),
     screenHours: row.screen_hours === null || row.screen_hours === undefined ? null : Number(row.screen_hours),
     notes: String(row.notes ?? ''),
   };

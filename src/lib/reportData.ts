@@ -1,7 +1,7 @@
 // Data of the printable KPI report, for everyone, a department or one member. Pure functions.
 
 import { departmentsOf, DEPARTMENTS, type DepartmentKey } from './floorplan';
-import { centralScore, compliance, memberDepartment, SCORE_SEGMENTS, totalScore, type Member } from './kpis';
+import { centralScore, compliance, memberDepartment, SCORE_SEGMENTS, totalScore, type DiscretionaryEvaluation, type Member } from './kpis';
 import { average, isSemester, monthsOf, semesterLabel, semesterOf } from './semester';
 import { aggregateByMember, type MemberRecord } from './stats';
 
@@ -47,14 +47,21 @@ const monthName = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleD
  * @param records every member's KPI records of the semester that contains `period`.
  * @param inScope which members the report covers.
  */
-export function buildReport(members: Member[], records: MemberRecord[], period: string, inScope: (m: Member) => boolean): ReportData {
+export function buildReport(
+  members: Member[],
+  records: MemberRecord[],
+  period: string,
+  inScope: (m: Member) => boolean,
+  evaluations: DiscretionaryEvaluation[] = [],
+): ReportData {
   const mode = isSemester(period) ? 'semestral' : 'mensual';
   const semester = mode === 'semestral' ? period : semesterOf(period);
   const scoped = members.filter(inScope);
   const ids = new Set(scoped.map((m) => m.id));
   const own = records.filter((r) => ids.has(r.memberId));
 
-  const periodRecords = mode === 'semestral' ? aggregateByMember(own) : own.filter((r) => r.period === period);
+  // The administrator's evaluation is semester-only: it enters the semester report, never a month.
+  const periodRecords = mode === 'semestral' ? aggregateByMember(own, evaluations) : own.filter((r) => r.period === period);
   const byMember = new Map(periodRecords.map((r) => [r.memberId, r]));
 
   const people: ReportPerson[] = scoped

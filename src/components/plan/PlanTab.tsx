@@ -77,7 +77,7 @@ export function PlanTab({ onLogout, admin }: { onLogout: () => Promise<void>; ad
   const membersByStation = useMemo(() => new Map((members ?? []).map((m) => [m.stationId, m])), [members]);
   const stats = useMemo(() => {
     const records = kpis?.records ?? [];
-    return stationStats(members ?? [], mode === 'semestral' ? aggregateByMember(records) : records);
+    return stationStats(members ?? [], mode === 'semestral' ? aggregateByMember(records, kpis?.evaluations) : records);
   }, [members, kpis, mode]);
   const semesters = useMemo(() => {
     const list = semestersOf(kpis?.periods ?? []);

@@ -1,7 +1,7 @@
 // Aggregated statistics for the floor plan panels. Pure functions, shared by the UI only.
 
 import { STATIONS, type AreaKey, type DepartmentKey, type Station } from './floorplan';
-import { compliance, SCORE_SEGMENTS, totalScore, type KpiRecord, type Member } from './kpis';
+import { compliance, SCORE_SEGMENTS, totalScore, type DiscretionaryEvaluation, type KpiRecord, type Member } from './kpis';
 
 /** A KPI record of one month tagged with its member. */
 export type MemberRecord = KpiRecord & { memberId: string };
@@ -13,6 +13,8 @@ export type PeriodKpis = {
   /** Months that have at least one record, newest first. */
   periods: string[];
   records: MemberRecord[];
+  /** Semester mode only: the administrator's evaluations of that semester. */
+  evaluations?: DiscretionaryEvaluation[];
 };
 
 export type StationStat = {
@@ -48,10 +50,11 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
 
 /**
  * One record per member out of several months (a semester): score segments and P&L % averaged over
- * the months with a record, amounts and counts added up. Since the total score is a weighted sum of
- * the segments, the result's total score is the average of the monthly totals.
+ * the months with a record, amounts and counts added up. The administrator's semester evaluation, when
+ * given, becomes the fourth component of the semester central KPI (25%).
  */
-export function aggregateByMember(records: MemberRecord[]): MemberRecord[] {
+export function aggregateByMember(records: MemberRecord[], evaluations: DiscretionaryEvaluation[] = []): MemberRecord[] {
+  const evaluationOf = new Map(evaluations.map((e) => [e.memberId, e.score]));
   const byMember = new Map<string, MemberRecord[]>();
   for (const r of records) byMember.set(r.memberId, [...(byMember.get(r.memberId) ?? []), r]);
 
@@ -74,11 +77,7 @@ export function aggregateByMember(records: MemberRecord[]): MemberRecord[] {
       scoreScreenTime: avg((r) => r.scoreScreenTime),
       scoreExtra: avg((r) => r.scoreExtra),
       scoreCollab: avg((r) => r.scoreCollab ?? 0),
-      // Average only the months the administrator evaluated; none -> not evaluated.
-      scoreDiscretionary: (() => {
-        const scored = list.map((r) => r.scoreDiscretionary).filter((v): v is number => v !== null && v !== undefined);
-        return scored.length ? round1(scored.reduce((a, b) => a + b, 0) / scored.length) : null;
-      })(),
+      scoreDiscretionary: evaluationOf.get(memberId) ?? null,
       notes: '',
     };
   });
