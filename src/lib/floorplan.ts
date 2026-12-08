@@ -70,13 +70,13 @@ export const ZONES: Zone[] = [
     labelRotate: -90,
   },
   {
-    // Includes the former SUB-IA corner (station IA-11), which belongs to Acciones y Portafolios.
+    // Central rectangular table; includes the former SUB-IA corner (station IA-11).
     id: 'nuevo',
     department: 'nuevo_acciones',
-    points: '68,92 122,92 250,90 276,132 272,170 160,170 84,152 76,120',
+    points: '68,92 276,92 276,170 68,170',
     label: 'ACCIONES Y PORTAFOLIOS',
-    labelX: 192,
-    labelY: 124,
+    labelX: 172,
+    labelY: 128,
   },
   {
     id: 'materias',
