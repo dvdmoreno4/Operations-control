@@ -70,13 +70,13 @@ export const ZONES: Zone[] = [
     labelRotate: -90,
   },
   {
-    // Central rectangular table; includes the former SUB-IA corner (station IA-11).
+    // Central rectangular table with its four computers in an aligned 2 x 2 grid (IA-11 included).
     id: 'nuevo',
     department: 'nuevo_acciones',
-    points: '68,92 276,92 276,170 68,170',
+    points: '112,100 232,100 232,156 112,156',
     label: 'ACCIONES Y PORTAFOLIOS',
     labelX: 172,
-    labelY: 128,
+    labelY: 130.5,
   },
   {
     id: 'materias',
@@ -124,10 +124,10 @@ export const STATIONS: Station[] = [
   // Ids kept as IA-7..IA-10 so members already assigned there stay in place.
   ...[56, 92, 128, 164].map((y, i) => station(`IA-${i + 7}`, 'operadores_externos', 14, y)),
   // Id kept as IA-11 so a member already assigned there stays in place.
-  station('IA-11', 'nuevo_acciones', 99, 108),
-  station('NA-1', 'nuevo_acciones', 208, 106),
-  station('NA-2', 'nuevo_acciones', 113, 138),
-  station('NA-3', 'nuevo_acciones', 234, 144),
+  station('IA-11', 'nuevo_acciones', 140, 113),
+  station('NA-1', 'nuevo_acciones', 204, 113),
+  station('NA-2', 'nuevo_acciones', 140, 143),
+  station('NA-3', 'nuevo_acciones', 204, 143),
   station('MP-1', 'materias_primas', 317, 138),
   station('MI-1', 'mercados_internacionales', 133, 240),
   station('MI-2', 'mercados_internacionales', 210, 240),
