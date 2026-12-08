@@ -52,18 +52,20 @@ export function FloorPlan({ area, membersByStation, selectedStationId, highlight
               strokeWidth={1}
               className="transition-[fill-opacity] duration-200"
             />
-            <text
-              x={zone.labelX}
-              y={zone.labelY}
-              textAnchor={zone.labelAnchor ?? 'middle'}
-              transform={zone.labelRotate ? `rotate(${zone.labelRotate} ${zone.labelX} ${zone.labelY})` : undefined}
-              fontSize={zone.labelOutside || zone.labelRotate ? 4.2 : 5.4}
-              fontWeight={700}
-              fill={zone.labelOutside ? color : '#f8fafc'}
-              className="pointer-events-none"
-            >
-              {zone.label}
-            </text>
+            {zone.label && (
+              <text
+                x={zone.labelX}
+                y={zone.labelY}
+                textAnchor={zone.labelAnchor ?? 'middle'}
+                transform={zone.labelRotate ? `rotate(${zone.labelRotate} ${zone.labelX} ${zone.labelY})` : undefined}
+                fontSize={zone.labelOutside || zone.labelRotate ? 4.2 : 5.4}
+                fontWeight={700}
+                fill={zone.labelOutside ? color : '#f8fafc'}
+                className="pointer-events-none"
+              >
+                {zone.label}
+              </text>
+            )}
           </g>
         );
       })}

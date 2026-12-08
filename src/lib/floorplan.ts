@@ -105,10 +105,10 @@ export const ZONES: Zone[] = [
     id: `dev-desk-${i + 1}`,
     department: 'desarrollo_ia' as const,
     points: `25,${y + 10} 315,${y + 10} 315,${y + 14} 25,${y + 14}`,
-    label: `FILA ${i + 1}`,
-    labelX: 21,
-    labelY: y + 14,
-    labelAnchor: 'end' as const,
+    // Desks carry no label.
+    label: '',
+    labelX: 0,
+    labelY: 0,
   })),
 ];
 
