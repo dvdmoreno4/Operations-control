@@ -1,4 +1,4 @@
-import { MapPin } from 'lucide-react';
+import { MapPin, ShieldCheck, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiClientError, errorMessage } from '../../lib/apiClient';
 import { cn } from '../../lib/cn';
@@ -177,7 +177,16 @@ export function PlanTab({ onLogout, admin }: { onLogout: () => Promise<void>; ad
             onError={handleError}
           />
 
-          <div className="flex justify-end">
+          <div className="flex items-center justify-end gap-3">
+            <span
+              className={cn(
+                'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium',
+                admin ? 'bg-[#283d8c] text-white' : 'border border-border text-ink/70',
+              )}
+            >
+              {admin ? <ShieldCheck className="size-3.5" aria-hidden /> : <Users className="size-3.5" aria-hidden />}
+              Sesión: {admin ? 'Administrador' : 'Equipo'}
+            </span>
             <button type="button" className={secondaryButton} onClick={() => void onLogout()}>
               Cerrar sesión
             </button>

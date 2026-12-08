@@ -19,11 +19,15 @@ const sha256 = (value: string) => createHash('sha256').update(value).digest();
 const sign = (payload: string, secret: string) => createHmac('sha256', secret).update(payload).digest('hex');
 const same = (a: string, b: string) => timingSafeEqual(sha256(a), sha256(b));
 
-/** Role granted by a password: the admin password gives admin, the shared one gives user. Null when wrong. */
-export function roleForPassword(candidate: string): Role | null {
+/**
+ * Role granted by a password. With `as`, only that access counts: 'admin' accepts only the admin
+ * password, 'user' only the shared one. Without it, either password works. Null when wrong.
+ */
+export function roleForPassword(candidate: string, as?: Role): Role | null {
   const config = secrets();
   if (!config) return null;
-  if (config.adminPassword && same(candidate, config.adminPassword)) return 'admin';
+  if (as !== 'user' && config.adminPassword && same(candidate, config.adminPassword)) return 'admin';
+  if (as === 'admin') return null;
   return same(candidate, config.password) ? 'user' : null;
 }
 

@@ -488,3 +488,12 @@ on conflict (key) do update set label = excluded.label, short = excluded.short, 
 insert into stations (id, department_key)
 select 'DEV-' || n, 'desarrollo_ia' from generate_series(1, 20) as n
 on conflict (id) do nothing;
+
+------------------------------------------------------------------------------------------------
+-- Migration 013 (also in supabase/migrations/013_kpi_discrecional.sql)
+------------------------------------------------------------------------------------------------
+
+alter table kpi_records add column if not exists score_discretionary numeric(5, 2)
+  check (score_discretionary is null or score_discretionary between 0 and 100);
+alter table kpi_records add column if not exists discretionary_note text not null default ''
+  check (length(discretionary_note) <= 2000);

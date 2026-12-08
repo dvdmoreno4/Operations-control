@@ -44,22 +44,45 @@ export type KpiValues = {
  * period is the month as YYYY-MM. screenHours: hours registered for the month, when any.
  * scoreCollab: bonus for collaborating on other members' projects, added to the central KPI;
  * computed from the projects, never typed in the KPI form.
+ * scoreDiscretionary: 0-100 set by an administrator (null = not evaluated), with its note; only the
+ * admin route writes them, never the KPI form.
  */
-export type KpiRecord = KpiValues & { period: string; screenHours?: number | null; scoreCollab?: number };
+export type KpiRecord = KpiValues & {
+  period: string;
+  screenHours?: number | null;
+  scoreCollab?: number;
+  scoreDiscretionary?: number | null;
+  discretionaryNote?: string;
+};
 
-/** Segments of the central KPI. Weights must add up to 1. */
+/**
+ * Measured segments of the central KPI. With the administrator's discretionary score the central KPI
+ * is the plain average of the four (25% each); a month without it averages these three (1/3 each).
+ */
 export const SCORE_SEGMENTS = [
   { key: 'scoreOperational', label: 'Resultados operativos', weight: 1 / 3, color: '#283d8c' },
   { key: 'scoreProjects', label: 'Proyectos', weight: 1 / 3, color: '#14b8a6' },
   { key: 'scoreScreenTime', label: 'Tiempo en pantalla', weight: 1 / 3, color: '#eab308' },
 ] as const satisfies readonly { key: keyof KpiValues; label: string; weight: number; color: string }[];
 
-type ScoreInput = Pick<KpiValues, (typeof SCORE_SEGMENTS)[number]['key']> & { scoreExtra?: number; scoreCollab?: number };
+/** The administrator's discretionary score, the fourth component of the central KPI. */
+export const DISCRETIONARY_SEGMENT = { label: 'Evaluación del administrador', color: '#64748b' } as const;
 
-/** Central KPI: weighted average of operativa, proyectos and pantalla (0-100). */
+type ScoreInput = Pick<KpiValues, (typeof SCORE_SEGMENTS)[number]['key']> & {
+  scoreExtra?: number;
+  scoreCollab?: number;
+  scoreDiscretionary?: number | null;
+};
+
+/** Weight of each component in the central KPI: 1/4 with a discretionary score, 1/3 without. */
+export const segmentWeight = (values: { scoreDiscretionary?: number | null }) =>
+  values.scoreDiscretionary === null || values.scoreDiscretionary === undefined ? 1 / 3 : 1 / 4;
+
+/** Central KPI: average of operativa, proyectos, pantalla and, when evaluated, the admin score (0-100). */
 export function centralScore(values: ScoreInput): number {
-  const total = SCORE_SEGMENTS.reduce((sum, segment) => sum + values[segment.key] * segment.weight, 0);
-  return Math.round(total * 10) / 10;
+  const parts: number[] = SCORE_SEGMENTS.map((segment) => values[segment.key]);
+  if (values.scoreDiscretionary !== null && values.scoreDiscretionary !== undefined) parts.push(values.scoreDiscretionary);
+  return Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 10) / 10;
 }
 
 /** Total score: central KPI plus the activities adjustment and the project collaboration bonus, kept within 0-100. */
@@ -108,6 +131,8 @@ export function recordFromRow(row: Row): KpiRecord {
     scoreScreenTime: n('score_screen_time'),
     scoreExtra: n('score_extra'),
     scoreCollab: n('score_collab'),
+    scoreDiscretionary: row.score_discretionary === null || row.score_discretionary === undefined ? null : Number(row.score_discretionary),
+    discretionaryNote: String(row.discretionary_note ?? ''),
     screenHours: row.screen_hours === null || row.screen_hours === undefined ? null : Number(row.screen_hours),
     notes: String(row.notes ?? ''),
   };

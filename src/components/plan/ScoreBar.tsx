@@ -1,5 +1,5 @@
 import { MAX_ACTIVITY_BONUS } from '../../lib/activities';
-import { centralScore, SCORE_SEGMENTS, totalScore, type KpiValues } from '../../lib/kpis';
+import { centralScore, DISCRETIONARY_SEGMENT, SCORE_SEGMENTS, segmentWeight, totalScore, type KpiValues } from '../../lib/kpis';
 import { MAX_COLLAB_BONUS } from '../../lib/projects';
 
 const pct = (value: number) => `${Math.round(value * 10) / 10}`;
@@ -8,11 +8,14 @@ const BONUS_COLOR = '#8b5cf6';
 const COLLAB_COLOR = '#0ea5e9';
 
 /** Total score as one bar: the weighted central segments plus the activities and collaboration bonuses on top. */
-export function ScoreBar({ values }: { values: KpiValues & { scoreCollab?: number } }) {
+export function ScoreBar({ values }: { values: KpiValues & { scoreCollab?: number; scoreDiscretionary?: number | null } }) {
   const central = centralScore(values);
   const total = totalScore(values);
   const extra = values.scoreExtra ?? 0;
   const collab = values.scoreCollab ?? 0;
+  const discretionary = values.scoreDiscretionary ?? null;
+  const weight = segmentWeight(values);
+  const weightText = `${Math.round(weight * 1000) / 10}%`;
   // Bar widths: what each bonus actually adds once the total is capped at 100.
   const room = Math.max(0, 100 - central);
   const extraWidth = Math.min(Math.max(0, extra), room);
@@ -31,9 +34,12 @@ export function ScoreBar({ values }: { values: KpiValues & { scoreCollab?: numbe
           <div
             key={segment.key}
             className="h-full transition-[width] duration-300"
-            style={{ width: `${values[segment.key] * segment.weight}%`, backgroundColor: segment.color }}
+            style={{ width: `${values[segment.key] * weight}%`, backgroundColor: segment.color }}
           />
         ))}
+        {discretionary !== null && (
+          <div className="h-full transition-[width] duration-300" style={{ width: `${discretionary * weight}%`, backgroundColor: DISCRETIONARY_SEGMENT.color }} />
+        )}
         {extraWidth > 0 && <div className="h-full" style={{ width: `${extraWidth}%`, backgroundColor: BONUS_COLOR }} />}
         {collabWidth > 0 && <div className="h-full" style={{ width: `${collabWidth}%`, backgroundColor: COLLAB_COLOR }} />}
       </div>
@@ -52,10 +58,20 @@ export function ScoreBar({ values }: { values: KpiValues & { scoreCollab?: numbe
             </div>
             <div className="mt-1 text-sm font-semibold tabular-nums">
               {pct(values[segment.key])}
-              <span className="text-xs font-normal text-ink/50"> · peso {Math.round(segment.weight * 1000) / 10}%</span>
+              <span className="text-xs font-normal text-ink/50"> · peso {weightText}</span>
             </div>
           </li>
         ))}
+        <li className="rounded-lg border border-border px-3 py-2">
+          <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-ink/60">
+            <span className="size-2 rounded-sm" style={{ backgroundColor: DISCRETIONARY_SEGMENT.color }} />
+            {DISCRETIONARY_SEGMENT.label}
+          </div>
+          <div className="mt-1 text-sm font-semibold tabular-nums">
+            {discretionary === null ? 'Sin evaluar' : pct(discretionary)}
+            <span className="text-xs font-normal text-ink/50">{discretionary === null ? ' · no cuenta este mes' : ` · peso ${weightText}`}</span>
+          </div>
+        </li>
         <li className="rounded-lg border border-border px-3 py-2">
           <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-ink/60">
             <span className="size-2 rounded-sm" style={{ backgroundColor: BONUS_COLOR }} />

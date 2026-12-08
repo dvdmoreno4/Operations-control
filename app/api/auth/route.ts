@@ -30,9 +30,12 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     if (!isAuthConfigured()) throw new ApiError(503, 'Falta configurar APP_PASSWORD y SESSION_SECRET');
-    const { password } = await jsonBody(req);
-    const role = typeof password === 'string' ? roleForPassword(password) : null;
-    if (!role) throw new ApiError(401, 'Clave incorrecta');
+    const { password, as } = await jsonBody(req);
+    // Separate access: 'admin' only takes the admin password, 'user' (Equipo) only the shared one.
+    const access = as === 'admin' || as === 'user' ? as : undefined;
+    if (access === 'admin' && !isAdminConfigured()) throw new ApiError(503, 'Falta configurar ADMIN_PASSWORD en Vercel');
+    const role = typeof password === 'string' ? roleForPassword(password, access) : null;
+    if (!role) throw new ApiError(401, access === 'admin' ? 'Clave de administrador incorrecta' : 'Clave incorrecta');
     const response = NextResponse.json({ ok: true, admin: role === 'admin' });
     response.cookies.set(SESSION_COOKIE, createSessionToken(role), { ...cookieOptions, maxAge: SESSION_SECONDS });
     return response;

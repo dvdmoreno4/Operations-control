@@ -1,4 +1,5 @@
-import { FileText, FolderKanban, Gauge, Inbox, Monitor, Sparkles, TrendingUp } from 'lucide-react';
+import { FileText, FolderKanban, Gauge, Inbox, Monitor, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
+import { DiscretionarySection } from './DiscretionarySection';
 import { openReport } from '../../lib/reportLink';
 import { SCREEN_HOURS_GOAL } from '../../lib/goals';
 import { ScreenTimeSection } from './ScreenTimeSection';
@@ -8,6 +9,7 @@ import { areaOfStation, departmentsOf, DEPARTMENTS, STATIONS, findStation } from
 import {
   centralScore,
   compliance,
+  DISCRETIONARY_SEGMENT,
   EMPTY_KPIS,
   memberDepartment,
   SCORE_SEGMENTS,
@@ -131,7 +133,7 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
   }
 
   const record = records?.find((r) => r.period === period);
-  const values: KpiValues & { scoreCollab?: number } = record ?? EMPTY_KPIS;
+  const values: KpiValues & { scoreCollab?: number; scoreDiscretionary?: number | null } = record ?? EMPTY_KPIS;
   const refresh = async () => {
     await loadRecords();
     await onChanged();
@@ -201,6 +203,31 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
     </Collapsible>
   );
 
+  // Administrator's discretionary KPI (0-100): every member, in both areas.
+  const discretionary = (
+    <Collapsible
+      title="Evaluación del administrador (KPI discrecional)"
+      icon={ShieldCheck}
+      summary={
+        <span className="rounded-full bg-border/50 px-2 py-0.5 font-semibold tabular-nums text-ink">
+          {record?.scoreDiscretionary != null ? `${record.scoreDiscretionary} / 100` : 'Sin evaluar'}
+        </span>
+      }
+    >
+      <DiscretionarySection
+        key={`${period}-${record?.scoreDiscretionary ?? 'x'}`}
+        memberId={member.id}
+        period={period}
+        monthText={monthLabel(period)}
+        record={record}
+        admin={admin}
+        devArea={isDev}
+        onSaved={refresh}
+        onError={onError}
+      />
+    </Collapsible>
+  );
+
   if (isDev) {
     return (
       <div className="space-y-4">
@@ -208,7 +235,10 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
         <p className="rounded-xl border border-dashed border-border px-4 py-3 text-sm text-ink/60">
           Área de Desarrollo de software e IA: sus KPIs son independientes de Operaciones y están pendientes de definir.
         </p>
-        <div className="space-y-2">{requests}</div>
+        <div className="space-y-2">
+          {discretionary}
+          {requests}
+        </div>
       </div>
     );
   }
@@ -248,6 +278,8 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
             </div>
           )}
         </Collapsible>
+
+        {discretionary}
 
         <Collapsible title="Resultados operativos · IB y MetaTrader 5" icon={TrendingUp} summary={scoreChip(record?.scoreOperational)}>
           <IbReportSection memberId={member.id} onError={onError} onScored={refresh} />
@@ -298,7 +330,7 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
 }
 
 /** Monthly KPI at a glance: total, central KPI, each segment, the activities adjustment and the collaboration bonus. */
-function MonthSummary({ values, period, hasRecord }: { values: KpiValues & { scoreCollab?: number }; period: string; hasRecord: boolean }) {
+function MonthSummary({ values, period, hasRecord }: { values: KpiValues & { scoreCollab?: number; scoreDiscretionary?: number | null }; period: string; hasRecord: boolean }) {
   const total = totalScore(values);
   const central = centralScore(values);
   const extra = values.scoreExtra;
@@ -327,6 +359,20 @@ function MonthSummary({ values, period, hasRecord }: { values: KpiValues & { sco
             <span className="text-right font-semibold tabular-nums">{values[segment.key]}</span>
           </li>
         ))}
+        <li className="grid grid-cols-[9rem_1fr_2.5rem] items-center gap-2">
+          <span className="flex items-center gap-1.5 truncate text-ink/70">
+            <span className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: DISCRETIONARY_SEGMENT.color }} />
+            Evaluación admin.
+          </span>
+          {values.scoreDiscretionary != null ? (
+            <div className="h-1.5 overflow-hidden rounded-full bg-border/60" aria-hidden>
+              <div className="h-full rounded-full" style={{ width: `${values.scoreDiscretionary}%`, backgroundColor: DISCRETIONARY_SEGMENT.color }} />
+            </div>
+          ) : (
+            <span className="text-[11px] text-ink/50">Sin evaluar (no cuenta)</span>
+          )}
+          <span className="text-right font-semibold tabular-nums">{values.scoreDiscretionary ?? '-'}</span>
+        </li>
       </ul>
       <p className="border-t border-border pt-2 text-[11px] text-ink/60">
         KPI central {central}

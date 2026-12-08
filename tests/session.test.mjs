@@ -15,6 +15,13 @@ test('passwords map to roles', () => {
   assert.equal(roleForPassword('wrong'), null);
 });
 
+test('separate access: each tab only accepts its own password', () => {
+  assert.equal(roleForPassword('admin-pass', 'admin'), 'admin');
+  assert.equal(roleForPassword('shared-pass', 'admin'), null);
+  assert.equal(roleForPassword('shared-pass', 'user'), 'user');
+  assert.equal(roleForPassword('admin-pass', 'user'), null);
+});
+
 test('without ADMIN_PASSWORD nobody gets admin', () => {
   delete process.env.ADMIN_PASSWORD;
   assert.equal(roleForPassword('admin-pass'), null);

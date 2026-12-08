@@ -74,6 +74,11 @@ export function aggregateByMember(records: MemberRecord[]): MemberRecord[] {
       scoreScreenTime: avg((r) => r.scoreScreenTime),
       scoreExtra: avg((r) => r.scoreExtra),
       scoreCollab: avg((r) => r.scoreCollab ?? 0),
+      // Average only the months the administrator evaluated; none -> not evaluated.
+      scoreDiscretionary: (() => {
+        const scored = list.map((r) => r.scoreDiscretionary).filter((v): v is number => v !== null && v !== undefined);
+        return scored.length ? round1(scored.reduce((a, b) => a + b, 0) / scored.length) : null;
+      })(),
       notes: '',
     };
   });
