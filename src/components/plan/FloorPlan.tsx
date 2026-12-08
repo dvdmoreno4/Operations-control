@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react';
-import { DEPARTMENTS, STATIONS, ZONES, type DepartmentKey } from '../../lib/floorplan';
+import { departmentsOf, DEPARTMENTS, stationsOf, zonesOf, type AreaKey, type DepartmentKey, type Zone } from '../../lib/floorplan';
 import type { Member } from '../../lib/kpis';
 
 /** SVG viewBox of the plan. StationPopover uses it to place itself over a station. */
@@ -10,14 +10,19 @@ const INACTIVE_COLOR = '#94a3b8';
 const BLUR_FILTER_ID = 'inactive-station-blur';
 
 type Props = {
+  /** Which area's floor plan to draw. */
+  area: AreaKey;
   membersByStation: Map<string, Member>;
   selectedStationId: string | null;
   highlighted: DepartmentKey | null;
   onSelect: (stationId: string) => void;
 };
 
-export function FloorPlan({ membersByStation, selectedStationId, highlighted, onSelect }: Props) {
-  const zoneOpacity = (department: DepartmentKey) => (highlighted === null ? 0.45 : highlighted === department ? 0.85 : 0.15);
+export function FloorPlan({ area, membersByStation, selectedStationId, highlighted, onSelect }: Props) {
+  const zoneOpacity = (zone: Zone) => {
+    const base = zone.baseOpacity ?? 0.45;
+    return highlighted === null ? base : highlighted === zone.department ? Math.min(0.85, base * 2) : base / 3;
+  };
 
   function onKey(event: KeyboardEvent, stationId: string) {
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -33,16 +38,16 @@ export function FloorPlan({ membersByStation, selectedStationId, highlighted, on
         <BlurFilter />
       </defs>
       <rect x={-6} y={-6} width={352} height={282} rx={4} fill="#0b1120" stroke="#334155" strokeWidth={1} />
-      <line x1={318} y1={30} x2={346} y2={-2} stroke="#475569" strokeWidth={0.8} />
+      {area === 'operaciones' && <line x1={318} y1={30} x2={346} y2={-2} stroke="#475569" strokeWidth={0.8} />}
 
-      {ZONES.map((zone) => {
+      {zonesOf(area).map((zone) => {
         const color = DEPARTMENTS[zone.department].color;
         return (
           <g key={zone.id}>
             <polygon
               points={zone.points}
               fill={color}
-              fillOpacity={zoneOpacity(zone.department)}
+              fillOpacity={zoneOpacity(zone)}
               stroke={color}
               strokeWidth={1}
               className="transition-[fill-opacity] duration-200"
@@ -63,7 +68,7 @@ export function FloorPlan({ membersByStation, selectedStationId, highlighted, on
         );
       })}
 
-      {STATIONS.map((station) => {
+      {stationsOf(area).map((station) => {
         const member = membersByStation.get(station.id);
         const selected = station.id === selectedStationId;
         const dimmed = highlighted !== null && highlighted !== (member?.departmentKey ?? station.department);
@@ -163,9 +168,11 @@ function LegendPc({ active }: { active: boolean }) {
 }
 
 export function Legend({
+  area,
   highlighted,
   onToggle,
 }: {
+  area: AreaKey;
   highlighted: DepartmentKey | null;
   onToggle: (department: DepartmentKey) => void;
 }) {
@@ -173,7 +180,7 @@ export function Legend({
     <div className="space-y-3">
       <h3 className="text-[10px] font-mono uppercase tracking-widest text-slate-400">Leyenda del plano de planta</h3>
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
-        {(Object.keys(DEPARTMENTS) as DepartmentKey[]).map((key) => (
+        {departmentsOf(area).map((key) => (
           <button
             key={key}
             type="button"

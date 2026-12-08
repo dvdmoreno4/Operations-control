@@ -1,5 +1,19 @@
 import { ApiError, parseText } from './api';
-import { DEPARTMENT_KEYS, findStation, type DepartmentKey } from './floorplan';
+import { DEPARTMENT_KEYS, DEPARTMENTS, findStation, type DepartmentKey } from './floorplan';
+
+/**
+ * Keeps the areas apart: a member's department must belong to their station's area, and a member
+ * cannot move to a station of another area.
+ */
+export function assertSameArea(stationId: string, departmentKey: DepartmentKey | null, previousStationId?: string) {
+  const area = findStation(stationId)?.area;
+  if (previousStationId && findStation(previousStationId)?.area !== area) {
+    throw new ApiError(400, 'No se puede mover a un trabajador a un puesto de otra área');
+  }
+  if (departmentKey && DEPARTMENTS[departmentKey].area !== area) {
+    throw new ApiError(400, 'El departamento no pertenece al área de ese puesto');
+  }
+}
 
 /** A department key, or null for "same as the station". */
 export function parseDepartment(value: unknown): DepartmentKey | null {

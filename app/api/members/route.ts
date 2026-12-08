@@ -1,6 +1,6 @@
 import { db, jsonBody, route, unwrap } from '@/src/lib/api';
 import { recordFromRow, totalScore, type Member } from '@/src/lib/kpis';
-import { assertWrite, parseDepartment, parseMemberName, parseMemberRole, parseStationId } from '@/src/lib/members';
+import { assertSameArea, assertWrite, parseDepartment, parseMemberName, parseMemberRole, parseStationId } from '@/src/lib/members';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,6 +49,7 @@ export const POST = route(async (req) => {
     role: parseMemberRole(body.role),
     department_key: parseDepartment(body.departmentKey ?? null),
   };
+  assertSameArea(member.station_id, member.department_key);
   const { data, error } = await db().from('members').insert(member).select('id').single();
   assertWrite(error);
   return { id: data?.id };

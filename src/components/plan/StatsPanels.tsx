@@ -2,7 +2,7 @@ import { ChevronDown, FileText } from 'lucide-react';
 import { openReport } from '../../lib/reportLink';
 import { useId, useState, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
-import { DEPARTMENTS, DEPARTMENT_KEYS, type DepartmentKey } from '../../lib/floorplan';
+import { departmentsOf, DEPARTMENTS, type DepartmentKey } from '../../lib/floorplan';
 import { compliance, SCORE_SEGMENTS } from '../../lib/kpis';
 import { elapsedMonths, semesterLabel } from '../../lib/semester';
 import { groupStats, rankInDepartment, statsOfDepartment, type GroupStats, type StationStat } from '../../lib/stats';
@@ -157,7 +157,7 @@ function DepartmentStats({ stats, department, onDepartment, mode, onMode, period
         <Chip active={department === null} onClick={() => onDepartment(null)}>
           Todos
         </Chip>
-        {DEPARTMENT_KEYS.map((key) => (
+        {departmentsOf('operaciones').map((key) => (
           <Chip key={key} active={department === key} color={DEPARTMENTS[key].color} onClick={() => onDepartment(key)}>
             {DEPARTMENTS[key].short}
           </Chip>
@@ -289,7 +289,7 @@ function DepartmentComparison({ stats, onDepartment }: { stats: StationStat[]; o
     <div className="space-y-2">
       <h4 className="text-[10px] font-mono uppercase tracking-wider text-ink/60">Comparación por departamento</h4>
       <ul className="space-y-1">
-        {DEPARTMENT_KEYS.map((key) => {
+        {departmentsOf('operaciones').map((key) => {
           const group = groupStats(statsOfDepartment(stats, key));
           return (
             <li key={key}>

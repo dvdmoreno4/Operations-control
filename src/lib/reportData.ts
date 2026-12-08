@@ -1,6 +1,6 @@
 // Data of the printable KPI report, for everyone, a department or one member. Pure functions.
 
-import { DEPARTMENT_KEYS, DEPARTMENTS, type DepartmentKey } from './floorplan';
+import { departmentsOf, DEPARTMENTS, type DepartmentKey } from './floorplan';
 import { centralScore, compliance, memberDepartment, SCORE_SEGMENTS, totalScore, type Member } from './kpis';
 import { average, isSemester, monthsOf, semesterLabel, semesterOf } from './semester';
 import { aggregateByMember, type MemberRecord } from './stats';
@@ -74,7 +74,7 @@ export function buildReport(members: Member[], records: MemberRecord[], period: 
     return { month, avg: average(monthRecords.map(totalScore)), reporting: monthRecords.length };
   });
 
-  const byDepartment = DEPARTMENT_KEYS.map((key) => {
+  const byDepartment = departmentsOf('operaciones').map((key) => {
     const group = people.filter((p) => p.department === key);
     return { key, label: DEPARTMENTS[key].short, color: DEPARTMENTS[key].color, avg: average(group.map((p) => p.total)), members: group.length };
   }).filter((d) => d.members > 0);

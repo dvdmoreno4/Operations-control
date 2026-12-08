@@ -4,7 +4,7 @@ import { SCREEN_HOURS_GOAL } from '../../lib/goals';
 import { ScreenTimeSection } from './ScreenTimeSection';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api } from '../../lib/apiClient';
-import { DEPARTMENT_KEYS, DEPARTMENTS, STATIONS, findStation } from '../../lib/floorplan';
+import { areaOfStation, departmentsOf, DEPARTMENTS, STATIONS, findStation } from '../../lib/floorplan';
 import {
   centralScore,
   compliance,
@@ -140,17 +140,20 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
     <span className="rounded-full bg-border/50 px-2 py-0.5 font-semibold tabular-nums text-ink">{record ? `${score ?? 0} / 100` : 'Sin datos'}</span>
   );
 
-  return (
-    <div className="space-y-4">
-      {editing ? (
-        <EditMember member={member} members={members} onDone={() => setEditing(false)} onChanged={onChanged} onError={onError} />
-      ) : (
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">{member.name}</h2>
-            {member.role && <p className="text-xs text-ink/60">{member.role}</p>}
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
+  // Desarrollo de software e IA has its own KPIs (still to be defined): none of the Operaciones ones.
+  const isDev = areaOfStation(member.stationId) === 'desarrollo';
+
+  const header = editing ? (
+    <EditMember member={member} members={members} onDone={() => setEditing(false)} onChanged={onChanged} onError={onError} />
+  ) : (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 className="text-lg font-semibold tracking-tight">{member.name}</h2>
+        {member.role && <p className="text-xs text-ink/60">{member.role}</p>}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {!isDev && (
+          <>
             <label className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-ink/60">
               Mes
               <input
@@ -169,15 +172,50 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
               <FileText className="size-3.5" aria-hidden />
               Informe
             </button>
-            <button type="button" className={secondaryButton} onClick={() => setEditing(true)}>
-              Editar
-            </button>
-            <button type="button" className={`${secondaryButton} hover:text-danger`} onClick={() => void remove()}>
-              Quitar
-            </button>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+        <button type="button" className={secondaryButton} onClick={() => setEditing(true)}>
+          Editar
+        </button>
+        <button type="button" className={`${secondaryButton} hover:text-danger`} onClick={() => void remove()}>
+          Quitar
+        </button>
+      </div>
+    </div>
+  );
+
+  const requests = (
+    <Collapsible
+      title="Solicitudes y recomendaciones"
+      icon={Inbox}
+      defaultOpen={isDev}
+      summary={
+        member.pendingRequests > 0 ? (
+          <span className="rounded-full bg-red-600 px-2 py-0.5 font-semibold text-white">{member.pendingRequests} pendientes</span>
+        ) : (
+          <span className="text-ink/50">Sin pendientes</span>
+        )
+      }
+    >
+      <RequestsSection memberId={member.id} admin={admin} onChanged={onChanged} onError={onError} />
+    </Collapsible>
+  );
+
+  if (isDev) {
+    return (
+      <div className="space-y-4">
+        {header}
+        <p className="rounded-xl border border-dashed border-border px-4 py-3 text-sm text-ink/60">
+          Área de Desarrollo de software e IA: sus KPIs son independientes de Operaciones y están pendientes de definir.
+        </p>
+        <div className="space-y-2">{requests}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {header}
 
       {records === null ? (
         <p className="text-sm text-ink/60">Cargando expediente...</p>
@@ -253,19 +291,7 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
           <ActivitiesSection memberId={member.id} period={period} admin={admin} onScoreChanged={refresh} onError={onError} />
         </Collapsible>
 
-        <Collapsible
-          title="Solicitudes y recomendaciones"
-          icon={Inbox}
-          summary={
-            member.pendingRequests > 0 ? (
-              <span className="rounded-full bg-red-600 px-2 py-0.5 font-semibold text-white">{member.pendingRequests} pendientes</span>
-            ) : (
-              <span className="text-ink/50">Sin pendientes</span>
-            )
-          }
-        >
-          <RequestsSection memberId={member.id} admin={admin} onChanged={onChanged} onError={onError} />
-        </Collapsible>
+        {requests}
       </div>
     </div>
   );
@@ -368,7 +394,9 @@ function EditMember({
 
   const freeStations = useMemo(() => {
     const taken = new Set(members.filter((m) => m.id !== member.id).map((m) => m.stationId));
-    return STATIONS.filter((s) => !taken.has(s.id));
+    // A member only moves within their own area, so areas never mix their KPIs.
+    const area = areaOfStation(member.stationId);
+    return STATIONS.filter((s) => s.area === area && !taken.has(s.id));
   }, [members, member.id]);
 
   async function submit(event: FormEvent) {
@@ -396,7 +424,7 @@ function EditMember({
       <Field label="Departamento">
         <select className={inputClass} value={departmentKey} onChange={(e) => setDepartmentKey(e.target.value)}>
           <option value="">El del puesto ({DEPARTMENTS[findStation(stationId)?.department ?? 'ia_cfd'].short})</option>
-          {DEPARTMENT_KEYS.map((key) => (
+          {departmentsOf(areaOfStation(stationId)).map((key) => (
             <option key={key} value={key}>
               {DEPARTMENTS[key].label}
             </option>

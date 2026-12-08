@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../../lib/apiClient';
-import { DEPARTMENT_KEYS, DEPARTMENTS, findStation } from '../../lib/floorplan';
+import { departmentsOf, DEPARTMENTS, findStation } from '../../lib/floorplan';
 import type { Member } from '../../lib/kpis';
 import { Field, inputClass, primaryButton, secondaryButton } from '../ui';
 import { PLAN_VIEWBOX } from './FloorPlan';
@@ -111,7 +111,7 @@ export function StationPopover({ stationId, member, onClose, onChanged, onError 
         </Field>
         <Field label="Departamento">
           <select className={inputClass} value={department} onChange={(e) => setDepartment(e.target.value)}>
-            {DEPARTMENT_KEYS.map((key) => (
+            {departmentsOf(station.area).map((key) => (
               <option key={key} value={key}>
                 {DEPARTMENTS[key].label}
                 {key === station.department ? ' (del puesto)' : ''}

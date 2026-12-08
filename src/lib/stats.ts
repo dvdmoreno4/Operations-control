@@ -1,6 +1,6 @@
 // Aggregated statistics for the floor plan panels. Pure functions, shared by the UI only.
 
-import { STATIONS, type DepartmentKey, type Station } from './floorplan';
+import { STATIONS, type AreaKey, type DepartmentKey, type Station } from './floorplan';
 import { compliance, SCORE_SEGMENTS, totalScore, type KpiRecord, type Member } from './kpis';
 
 /** A KPI record of one month tagged with its member. */
@@ -79,10 +79,11 @@ export function aggregateByMember(records: MemberRecord[]): MemberRecord[] {
   });
 }
 
-export function stationStats(members: Member[], records: MemberRecord[]): StationStat[] {
+/** Stats of every workstation of one area (Operaciones by default): areas never mix their KPIs. */
+export function stationStats(members: Member[], records: MemberRecord[], area: AreaKey = 'operaciones'): StationStat[] {
   const memberByStation = new Map(members.map((m) => [m.stationId, m]));
   const recordByMember = new Map(records.map((r) => [r.memberId, r]));
-  return STATIONS.map((station) => {
+  return STATIONS.filter((s) => s.area === area).map((station) => {
     const member = memberByStation.get(station.id);
     const record = member ? recordByMember.get(member.id) : undefined;
     return { station, member, department: member?.departmentKey ?? station.department, record, score: record ? totalScore(record) : null };

@@ -1,11 +1,13 @@
 import { MapPin } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiClientError, errorMessage } from '../../lib/apiClient';
-import { STATIONS, type DepartmentKey } from '../../lib/floorplan';
+import { cn } from '../../lib/cn';
+import { AREA_KEYS, AREAS, stationsOf, type AreaKey, type DepartmentKey } from '../../lib/floorplan';
 import type { Member } from '../../lib/kpis';
 import { semesterOf, semestersOf } from '../../lib/semester';
 import { aggregateByMember, stationStats, type PeriodKpis } from '../../lib/stats';
 import { Alert, secondaryButton } from '../ui';
+import { DevAreaPanel } from './DevAreaPanel';
 import { FloorPlan, Legend } from './FloorPlan';
 import { MemberPanel } from './MemberPanel';
 import { StationPopover } from './StationPopover';
@@ -23,6 +25,8 @@ export function PlanTab({ onLogout, admin }: { onLogout: () => Promise<void>; ad
   /** Station whose edit popover is open on the plan. */
   const [popoverStationId, setPopoverStationId] = useState<string | null>(null);
   const [highlighted, setHighlighted] = useState<DepartmentKey | null>(null);
+  /** Area whose floor plan and KPIs are shown. */
+  const [area, setArea] = useState<AreaKey>('operaciones');
   const [error, setError] = useState('');
 
   const handleError = useCallback(
@@ -80,7 +84,16 @@ export function PlanTab({ onLogout, admin }: { onLogout: () => Promise<void>; ad
     const current = semesterOf(new Date().toISOString().slice(0, 7));
     return list.includes(current) ? list : [current, ...list];
   }, [kpis]);
-  const occupied = members?.length ?? 0;
+  const areaStations = stationsOf(area);
+  const occupied = areaStations.filter((s) => membersByStation.has(s.id)).length;
+
+  function switchArea(next: AreaKey) {
+    if (next === area) return;
+    setArea(next);
+    setSelectedStationId(null);
+    setPopoverStationId(null);
+    setHighlighted(null);
+  }
 
   return (
     <div className="space-y-4">
@@ -96,14 +109,31 @@ export function PlanTab({ onLogout, admin }: { onLogout: () => Promise<void>; ad
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <div className="xl:col-span-7 space-y-6">
           <section className="rounded-xl border border-slate-800 bg-slate-950 p-4 sm:p-5 space-y-4 text-slate-100">
+            <div className="flex flex-wrap gap-1 border-b border-slate-800 pb-3" role="tablist" aria-label="Área">
+              {AREA_KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={area === key}
+                  onClick={() => switchArea(key)}
+                  className={cn(
+                    'rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                    area === key ? 'bg-sky-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800',
+                  )}
+                >
+                  Área {AREAS[key].label}
+                </button>
+              ))}
+            </div>
             <header className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-2">
                 <MapPin className="mt-0.5 size-4 text-sky-400" aria-hidden />
                 <div>
-                  <h2 className="text-sm font-bold uppercase tracking-wide">Plano interactivo de planta (HQ)</h2>
+                  <h2 className="text-sm font-bold uppercase tracking-wide">Plano interactivo · {AREAS[area].label}</h2>
                   <p className="text-[11px] text-slate-400">
                     {members !== null
-                      ? `${occupied} de ${STATIONS.length} estaciones ocupadas`
+                      ? `${occupied} de ${areaStations.length} estaciones ocupadas`
                       : error
                         ? 'Sin datos'
                         : 'Cargando...'}
@@ -117,6 +147,7 @@ export function PlanTab({ onLogout, admin }: { onLogout: () => Promise<void>; ad
 
             <div className="relative">
               <FloorPlan
+                area={area}
                 membersByStation={membersByStation}
                 selectedStationId={selectedStationId}
                 highlighted={highlighted}
@@ -134,7 +165,7 @@ export function PlanTab({ onLogout, admin }: { onLogout: () => Promise<void>; ad
               )}
             </div>
 
-            <Legend highlighted={highlighted} onToggle={(key) => setHighlighted((current) => (current === key ? null : key))} />
+            <Legend area={area} highlighted={highlighted} onToggle={(key) => setHighlighted((current) => (current === key ? null : key))} />
           </section>
 
           <MemberPanel
@@ -154,6 +185,15 @@ export function PlanTab({ onLogout, admin }: { onLogout: () => Promise<void>; ad
         </div>
 
         <aside className="xl:col-span-5" aria-label="Estadísticas">
+          {area === 'desarrollo' ? (
+            <DevAreaPanel
+              membersByStation={membersByStation}
+              selectedStationId={selectedStationId}
+              onSelectStation={setSelectedStationId}
+              onEditStation={openStation}
+              loading={members === null}
+            />
+          ) : (
           <StatsPanels
             stats={stats}
             department={highlighted}
@@ -171,6 +211,7 @@ export function PlanTab({ onLogout, admin }: { onLogout: () => Promise<void>; ad
             loading={members === null || kpis === null}
             onEditStation={openStation}
           />
+          )}
         </aside>
       </div>
     </div>

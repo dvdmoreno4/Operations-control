@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import logo from '@/Logo.png';
 import { activityBonus, type MemberActivity } from '../../lib/activities';
 import { api, errorMessage } from '../../lib/apiClient';
-import { DEPARTMENTS, type DepartmentKey } from '../../lib/floorplan';
+import { areaOfStation, DEPARTMENTS, type DepartmentKey } from '../../lib/floorplan';
 import type { IbReportListItem } from '../../lib/ib/types';
 import { memberDepartment, type Member } from '../../lib/kpis';
 import type { Mt5ReportListItem } from '../../lib/mt5/types';
@@ -63,8 +63,9 @@ function Report() {
         ]);
         const target = query.memberId ? (members.find((m) => m.id === query.memberId) ?? null) : null;
         if (query.memberId && !target) throw new Error('El trabajador ya no existe');
+        // "Todos" covers the Operaciones area only: other areas keep their own KPIs.
         const inScope = (m: Member) =>
-          target ? m.id === target.id : query.department ? memberDepartment(m) === query.department : true;
+          target ? m.id === target.id : query.department ? memberDepartment(m) === query.department : areaOfStation(m.stationId) === 'operaciones';
         setMember(target);
         setData(buildReport(members, kpis.records, query.period, inScope));
 
@@ -87,7 +88,7 @@ function Report() {
   if (error) return <p className="text-sm text-danger">{error}</p>;
   if (!data) return <p className="text-sm text-ink/60">Generando informe...</p>;
 
-  const scopeTitle = member ? member.name : query.department ? DEPARTMENTS[query.department].label : 'Todos los departamentos';
+  const scopeTitle = member ? member.name : query.department ? DEPARTMENTS[query.department].label : 'Área de Operaciones · todos los departamentos';
   const generated = new Date().toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' });
 
   return (

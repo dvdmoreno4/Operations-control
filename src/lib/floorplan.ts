@@ -1,4 +1,16 @@
-// Floor plan of the HQ (see Esquema.png). Coordinates are in the SVG viewBox units used by FloorPlan.tsx.
+// Floor plans of the HQ (see Esquema.png), one per area. Coordinates are in the SVG viewBox units
+// used by FloorPlan.tsx.
+
+/**
+ * Areas of the company, each with its own floor plan and KPIs: Operaciones (trading departments) and
+ * Desarrollo de software e IA. KPIs of one area never mix with the other's.
+ */
+export const AREAS = {
+  operaciones: { label: 'Operaciones' },
+  desarrollo: { label: 'Desarrollo de software e IA' },
+} as const;
+export type AreaKey = keyof typeof AREAS;
+export const AREA_KEYS = Object.keys(AREAS) as AreaKey[];
 
 export type DepartmentKey =
   | 'ia_cfd'
@@ -6,19 +18,28 @@ export type DepartmentKey =
   | 'nuevo_acciones'
   | 'materias_primas'
   | 'mercados_internacionales'
-  | 'gerencia';
+  | 'gerencia'
+  | 'desarrollo_ia';
 
-export const DEPARTMENTS: Record<DepartmentKey, { label: string; short: string; color: string }> = {
-  ia_cfd: { label: "Departamento IA y CFD's", short: "IA y CFD's", color: '#84cc16' },
-  operadores_externos: { label: 'Operadores externos', short: 'Op. externos', color: '#8b5cf6' },
+export const DEPARTMENTS: Record<DepartmentKey, { label: string; short: string; color: string; area: AreaKey }> = {
+  ia_cfd: { label: "Departamento IA y CFD's", short: "IA y CFD's", color: '#84cc16', area: 'operaciones' },
+  operadores_externos: { label: 'Operadores externos', short: 'Op. externos', color: '#8b5cf6', area: 'operaciones' },
   // Key kept for existing data; the department is now "Acciones y Portafolios".
-  nuevo_acciones: { label: 'Departamento de Acciones y Portafolios', short: 'Acciones y Portafolios', color: '#14b8a6' },
-  materias_primas: { label: 'Departamento de Materias primas y coberturas', short: 'Materias primas', color: '#f97316' },
-  mercados_internacionales: { label: 'Departamento de Mercados Internacionales', short: 'Mercados Int.', color: '#eab308' },
-  gerencia: { label: 'Gerencia', short: 'Gerencia', color: '#6b7280' },
+  nuevo_acciones: { label: 'Departamento de Acciones y Portafolios', short: 'Acciones y Portafolios', color: '#14b8a6', area: 'operaciones' },
+  materias_primas: { label: 'Departamento de Materias primas y coberturas', short: 'Materias primas', color: '#f97316', area: 'operaciones' },
+  mercados_internacionales: { label: 'Departamento de Mercados Internacionales', short: 'Mercados Int.', color: '#eab308', area: 'operaciones' },
+  gerencia: { label: 'Gerencia', short: 'Gerencia', color: '#6b7280', area: 'operaciones' },
+  desarrollo_ia: { label: 'Desarrollo de software e IA', short: 'Desarrollo e IA', color: '#06b6d4', area: 'desarrollo' },
 };
 
 export const DEPARTMENT_KEYS = Object.keys(DEPARTMENTS) as DepartmentKey[];
+
+/** Desarrollo floor plan grid: rows (y) and columns (x) of its workstations. */
+const DEV_ROWS = [58, 118, 178, 238];
+const DEV_COLUMNS = [55, 112, 170, 228, 285];
+
+/** Departments of one area, in display order. */
+export const departmentsOf = (area: AreaKey) => DEPARTMENT_KEYS.filter((key) => DEPARTMENTS[key].area === area);
 
 export type Zone = {
   id: string;
@@ -32,6 +53,8 @@ export type Zone = {
   labelAnchor?: 'start' | 'middle' | 'end';
   /** Rotation of the label in degrees around its anchor, e.g. -90 for a vertical strip. */
   labelRotate?: number;
+  /** Fill opacity when nothing is highlighted (default 0.45); rooms that hold other zones use less. */
+  baseOpacity?: number;
 };
 
 export const ZONES: Zone[] = [
@@ -75,11 +98,26 @@ export const ZONES: Zone[] = [
     labelOutside: true,
   },
   { id: 'gerencia', department: 'gerencia', points: '0,196 50,196 63,209 63,268 0,268', label: 'GERENCIA', labelX: 30, labelY: 214 },
+
+  // Desarrollo de software e IA: one room with four rows of linear desks.
+  { id: 'dev-room', department: 'desarrollo_ia', points: '0,0 340,0 340,268 0,268', label: 'DESARROLLO DE SOFTWARE E IA', labelX: 170, labelY: 18, baseOpacity: 0.12 },
+  ...DEV_ROWS.map((y, i) => ({
+    id: `dev-desk-${i + 1}`,
+    department: 'desarrollo_ia' as const,
+    points: `25,${y + 10} 315,${y + 10} 315,${y + 14} 25,${y + 14}`,
+    label: `FILA ${i + 1}`,
+    labelX: 21,
+    labelY: y + 14,
+    labelAnchor: 'end' as const,
+  })),
 ];
 
-export type Station = { id: string; department: DepartmentKey; x: number; y: number };
+/** Zones of one area's floor plan. */
+export const zonesOf = (area: AreaKey) => ZONES.filter((z) => DEPARTMENTS[z.department].area === area);
 
-const station = (id: string, department: DepartmentKey, x: number, y: number): Station => ({ id, department, x, y });
+export type Station = { id: string; department: DepartmentKey; area: AreaKey; x: number; y: number };
+
+const station = (id: string, department: DepartmentKey, x: number, y: number): Station => ({ id, department, area: DEPARTMENTS[department].area, x, y });
 
 export const STATIONS: Station[] = [
   ...[40, 85, 130, 205, 250, 295].map((x, i) => station(`IA-${i + 1}`, 'ia_cfd', x, 14)),
@@ -94,8 +132,17 @@ export const STATIONS: Station[] = [
   station('MI-1', 'mercados_internacionales', 133, 240),
   station('MI-2', 'mercados_internacionales', 210, 240),
   station('GER-1', 'gerencia', 32, 236),
+
+  // Desarrollo de software e IA: 20 workstations, 4 rows of 5 (DEV-1 to DEV-20).
+  ...DEV_ROWS.flatMap((y, row) => DEV_COLUMNS.map((x, col) => station(`DEV-${row * DEV_COLUMNS.length + col + 1}`, 'desarrollo_ia', x, y))),
 ];
 
 const STATION_BY_ID = new Map(STATIONS.map((s) => [s.id, s]));
 
 export const findStation = (id: string) => STATION_BY_ID.get(id);
+
+/** Workstations of one area. */
+export const stationsOf = (area: AreaKey) => STATIONS.filter((s) => s.area === area);
+
+/** Area a station belongs to (operaciones for unknown ids). */
+export const areaOfStation = (stationId: string): AreaKey => findStation(stationId)?.area ?? 'operaciones';

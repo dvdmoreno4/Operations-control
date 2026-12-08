@@ -473,3 +473,18 @@ alter table mt5_reports enable row level security;
 ------------------------------------------------------------------------------------------------
 
 alter table projects add column if not exists methodology jsonb not null default '{}';
+
+------------------------------------------------------------------------------------------------
+-- Migration 012 (also in supabase/migrations/012_area_desarrollo.sql)
+------------------------------------------------------------------------------------------------
+
+alter table departments add column if not exists area text not null default 'operaciones'
+  check (area in ('operaciones', 'desarrollo'));
+
+insert into departments (key, label, short, color, area)
+values ('desarrollo_ia', 'Desarrollo de software e IA', 'Desarrollo e IA', '#06b6d4', 'desarrollo')
+on conflict (key) do update set label = excluded.label, short = excluded.short, color = excluded.color, area = excluded.area;
+
+insert into stations (id, department_key)
+select 'DEV-' || n, 'desarrollo_ia' from generate_series(1, 20) as n
+on conflict (id) do nothing;
