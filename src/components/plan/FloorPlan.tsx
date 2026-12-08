@@ -41,7 +41,7 @@ export function FloorPlan({ area, membersByStation, selectedStationId, highlight
       {area === 'operaciones' && <line x1={318} y1={30} x2={346} y2={-2} stroke="#475569" strokeWidth={0.8} />}
 
       {zonesOf(area).map((zone) => {
-        const color = DEPARTMENTS[zone.department].color;
+        const color = zone.color ?? DEPARTMENTS[zone.department].color;
         return (
           <g key={zone.id}>
             <polygon

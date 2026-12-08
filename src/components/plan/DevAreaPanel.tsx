@@ -1,6 +1,6 @@
 import { CodeXml } from 'lucide-react';
 import { cn } from '../../lib/cn';
-import { AREAS, stationsOf } from '../../lib/floorplan';
+import { AREAS, DEV_ROW_COLORS, devRowOf, stationsOf } from '../../lib/floorplan';
 import type { Member } from '../../lib/kpis';
 import { secondaryButton, TableFrame, Td, Th } from '../ui';
 
@@ -50,7 +50,17 @@ export function DevAreaPanel({ membersByStation, selectedStationId, onSelectStat
       </section>
 
       <section className="glass rounded-xl p-4 sm:p-5 space-y-3">
-        <h3 className="text-[11px] font-mono uppercase tracking-widest text-accent">Puestos de trabajo</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[11px] font-mono uppercase tracking-widest text-accent">Puestos de trabajo</h3>
+          <ul className="flex flex-wrap gap-3 text-[11px] text-ink/70" aria-label="Color de cada fila">
+            {DEV_ROW_COLORS.map((color, i) => (
+              <li key={color} className="flex items-center gap-1">
+                <span className="size-2.5 rounded-sm" style={{ backgroundColor: color }} />
+                Fila {i + 1}
+              </li>
+            ))}
+          </ul>
+        </div>
         {loading ? (
           <p className="text-sm text-ink/60">Cargando...</p>
         ) : (
@@ -82,7 +92,14 @@ export function DevAreaPanel({ membersByStation, selectedStationId, onSelectStat
                       s.id === selectedStationId && 'bg-border/40',
                     )}
                   >
-                    <Td className="font-mono">{s.id}</Td>
+                    <Td className="whitespace-nowrap font-mono">
+                      <span
+                        className="mr-1.5 inline-block size-2.5 rounded-sm align-middle"
+                        style={{ backgroundColor: DEV_ROW_COLORS[(devRowOf(s.id) ?? 1) - 1] }}
+                        title={`Fila ${devRowOf(s.id)}`}
+                      />
+                      {s.id}
+                    </Td>
                     <Td className={cn(!m && 'text-ink/40')}>
                       {m ? (
                         m.name

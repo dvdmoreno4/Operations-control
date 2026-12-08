@@ -1,7 +1,7 @@
 // Run with: npm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { areaOfStation, departmentsOf, stationsOf, zonesOf } from '../src/lib/floorplan.ts';
+import { areaOfStation, DEV_ROW_COLORS, devRowOf, departmentsOf, stationsOf, zonesOf } from '../src/lib/floorplan.ts';
 import { stationStats, groupStats } from '../src/lib/stats.ts';
 
 const member = (id, stationId) => ({ id, stationId, name: id, role: '', departmentKey: null, pendingRequests: 0, latestScore: null, latestPeriod: null });
@@ -36,6 +36,17 @@ test('Desarrollo de software e IA has 20 workstations in 4 rows of 5, apart from
   assert.deepEqual(departmentsOf('desarrollo'), ['desarrollo_ia']);
   assert.ok(!departmentsOf('operaciones').includes('desarrollo_ia'));
   assert.ok(zonesOf('desarrollo').length > 0 && zonesOf('desarrollo').every((z) => z.department === 'desarrollo_ia'));
+});
+
+test('each Desarrollo row has its own color', () => {
+  assert.equal(new Set(DEV_ROW_COLORS).size, 4);
+  assert.equal(devRowOf('DEV-1'), 1);
+  assert.equal(devRowOf('DEV-5'), 1);
+  assert.equal(devRowOf('DEV-6'), 2);
+  assert.equal(devRowOf('DEV-20'), 4);
+  assert.equal(devRowOf('NA-1'), null);
+  const bands = zonesOf('desarrollo').filter((z) => z.id.startsWith('dev-row-'));
+  assert.deepEqual(bands.map((z) => z.color), DEV_ROW_COLORS);
 });
 
 test('Operaciones KPIs never include Desarrollo members', () => {

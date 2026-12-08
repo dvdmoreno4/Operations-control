@@ -38,6 +38,18 @@ export const DEPARTMENT_KEYS = Object.keys(DEPARTMENTS) as DepartmentKey[];
 const DEV_ROWS = [58, 118, 178, 238];
 const DEV_COLUMNS = [55, 112, 170, 228, 285];
 
+/**
+ * One color per Desarrollo row, so each workstation's row is easy to tell apart. Categorical slots
+ * validated on the plan's dark surface (#0b1120) with the dataviz validator: all checks pass.
+ */
+export const DEV_ROW_COLORS = ['#3987e5', '#d95926', '#199e70', '#c98500'];
+
+/** Row (1-4) of a Desarrollo workstation "DEV-n", or null for other stations. */
+export function devRowOf(stationId: string): number | null {
+  const n = Number(stationId.match(/^DEV-(\d+)$/)?.[1]);
+  return n ? Math.ceil(n / DEV_COLUMNS.length) : null;
+}
+
 /** Departments of one area, in display order. */
 export const departmentsOf = (area: AreaKey) => DEPARTMENT_KEYS.filter((key) => DEPARTMENTS[key].area === area);
 
@@ -55,6 +67,8 @@ export type Zone = {
   labelRotate?: number;
   /** Fill opacity when nothing is highlighted (default 0.45); rooms that hold other zones use less. */
   baseOpacity?: number;
+  /** Fill color instead of the department's (e.g. one color per Desarrollo row). */
+  color?: string;
 };
 
 export const ZONES: Zone[] = [
@@ -101,14 +115,16 @@ export const ZONES: Zone[] = [
 
   // Desarrollo de software e IA: one room with four rows of linear desks.
   { id: 'dev-room', department: 'desarrollo_ia', points: '0,0 340,0 340,268 0,268', label: 'DESARROLLO DE SOFTWARE E IA', labelX: 170, labelY: 18, baseOpacity: 0.12 },
+  // One colored band per row of desks, behind its five workstations; no label on the plan.
   ...DEV_ROWS.map((y, i) => ({
-    id: `dev-desk-${i + 1}`,
+    id: `dev-row-${i + 1}`,
     department: 'desarrollo_ia' as const,
-    points: `25,${y + 10} 315,${y + 10} 315,${y + 14} 25,${y + 14}`,
-    // Desks carry no label.
+    color: DEV_ROW_COLORS[i],
+    points: `25,${y - 13} 315,${y - 13} 315,${y + 15} 25,${y + 15}`,
     label: '',
     labelX: 0,
     labelY: 0,
+    baseOpacity: 0.3,
   })),
 ];
 
