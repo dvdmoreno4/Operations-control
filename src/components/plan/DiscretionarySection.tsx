@@ -45,7 +45,7 @@ export function DiscretionarySection({ memberId, semester, evaluation, admin, de
       <p className="text-ink/60">
         {devArea
           ? 'Calificación de 0 a 100 que pone el administrador una vez por semestre. Se integrará en los KPIs del área de Desarrollo cuando se definan.'
-          : 'Calificación de 0 a 100 que pone el administrador una vez por semestre. Solo cuenta en el KPI semestral, como uno de sus cuatro componentes (25%); los KPIs mensuales no la incluyen. Sin evaluación, el KPI semestral se calcula con los otros tres.'}
+          : 'Calificación de 0 a 100 que pone el administrador una vez por semestre. Se promedia con el KPI calculado del trabajador: KPI general del semestre = (KPI calculado + evaluación) / 2. Los KPIs mensuales no la incluyen; sin evaluación, el KPI general es el KPI calculado.'}
       </p>
 
       <div className="rounded-lg border border-border px-3 py-2">

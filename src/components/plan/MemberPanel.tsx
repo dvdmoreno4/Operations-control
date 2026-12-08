@@ -9,6 +9,7 @@ import { areaOfStation, departmentsOf, DEPARTMENTS, STATIONS, findStation } from
 import {
   centralScore,
   compliance,
+  computedScore,
   DISCRETIONARY_SEGMENT,
   EMPTY_KPIS,
   memberDepartment,
@@ -417,9 +418,11 @@ function SemesterKpi({
       <SemesterProgress semester={semester} avgScore={avgScore} />
       <p className="flex items-center gap-1.5 text-[11px] text-ink/60">
         <span className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: DISCRETIONARY_SEGMENT.color }} />
-        {evaluation
-          ? `Incluye la evaluación del administrador: ${evaluation.score} / 100 (25%).`
-          : 'Evaluación del administrador pendiente: no cuenta hasta que se ponga.'}
+        {evaluation && aggregate
+          ? `KPI general = promedio de KPI calculado ${computedScore(aggregate)} y evaluación del administrador ${evaluation.score}.`
+          : evaluation
+            ? `Evaluación del administrador: ${evaluation.score} / 100 (se promedia cuando haya KPIs del semestre).`
+            : 'Evaluación del administrador pendiente: el KPI general es el KPI calculado hasta que se ponga.'}
       </p>
       <div className="grid grid-cols-6 gap-1" role="group" aria-label="Meses del semestre">
         {months.map((m) => {

@@ -81,17 +81,14 @@ export const evaluationFromRow = (row: Record<string, unknown>): DiscretionaryEv
   note: String(row.note ?? ''),
 });
 
-/**
- * Measured segments of the central KPI. The monthly KPI averages these three (1/3 each); the semester
- * KPI adds the administrator's semester evaluation as a fourth component (25% each) when there is one.
- */
+/** Measured segments of the central KPI, averaged with 1/3 each. */
 export const SCORE_SEGMENTS = [
   { key: 'scoreOperational', label: 'Resultados operativos', weight: 1 / 3, color: '#283d8c' },
   { key: 'scoreProjects', label: 'Proyectos', weight: 1 / 3, color: '#14b8a6' },
   { key: 'scoreScreenTime', label: 'Tiempo en pantalla', weight: 1 / 3, color: '#eab308' },
 ] as const satisfies readonly { key: keyof KpiValues; label: string; weight: number; color: string }[];
 
-/** The administrator's discretionary score, the fourth component of the central KPI. */
+/** The administrator's semester evaluation, averaged with the computed KPI into the general KPI. */
 export const DISCRETIONARY_SEGMENT = { label: 'Evaluación del administrador', color: '#64748b' } as const;
 
 type ScoreInput = Pick<KpiValues, (typeof SCORE_SEGMENTS)[number]['key']> & {
@@ -100,21 +97,27 @@ type ScoreInput = Pick<KpiValues, (typeof SCORE_SEGMENTS)[number]['key']> & {
   scoreDiscretionary?: number | null;
 };
 
-/** Weight of each component in the central KPI: 1/4 with a discretionary score, 1/3 without. */
-export const segmentWeight = (values: { scoreDiscretionary?: number | null }) =>
-  values.scoreDiscretionary === null || values.scoreDiscretionary === undefined ? 1 / 3 : 1 / 4;
+const round1 = (value: number) => Math.round(value * 10) / 10;
+const clamp100 = (value: number) => Math.max(0, Math.min(100, round1(value)));
 
-/** Central KPI: average of operativa, proyectos, pantalla and, when evaluated, the admin score (0-100). */
+/** Central KPI: average of operativa, proyectos and pantalla (0-100). */
 export function centralScore(values: ScoreInput): number {
-  const parts: number[] = SCORE_SEGMENTS.map((segment) => values[segment.key]);
-  if (values.scoreDiscretionary !== null && values.scoreDiscretionary !== undefined) parts.push(values.scoreDiscretionary);
-  return Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 10) / 10;
+  return round1(SCORE_SEGMENTS.reduce((sum, segment) => sum + values[segment.key], 0) / SCORE_SEGMENTS.length);
 }
 
-/** Total score: central KPI plus the activities adjustment and the project collaboration bonus, kept within 0-100. */
+/** Computed KPI: central KPI plus the activities adjustment and the collaboration bonus, within 0-100. */
+export function computedScore(values: ScoreInput): number {
+  return clamp100(centralScore(values) + (values.scoreExtra ?? 0) + (values.scoreCollab ?? 0));
+}
+
+/**
+ * General KPI: the computed KPI, averaged with the administrator's evaluation when there is one
+ * ((computed + evaluation) / 2). Only semester aggregates carry an evaluation; months never do.
+ */
 export function totalScore(values: ScoreInput): number {
-  const total = centralScore(values) + (values.scoreExtra ?? 0) + (values.scoreCollab ?? 0);
-  return Math.max(0, Math.min(100, Math.round(total * 10) / 10));
+  const computed = computedScore(values);
+  const evaluation = values.scoreDiscretionary;
+  return evaluation === null || evaluation === undefined ? computed : clamp100((computed + evaluation) / 2);
 }
 
 /** Achieved over goal, in percent. Null when there is no goal. */
