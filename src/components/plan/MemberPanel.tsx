@@ -192,8 +192,15 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
       icon={Inbox}
       defaultOpen={isDev}
       summary={
-        member.pendingRequests > 0 ? (
-          <span className="rounded-full bg-red-600 px-2 py-0.5 font-semibold text-white">{member.pendingRequests} pendientes</span>
+        member.pendingRequests > 0 || (member.inProgressRequests ?? 0) > 0 ? (
+          <span className="flex gap-1.5">
+            {member.pendingRequests > 0 && (
+              <span className="rounded-full bg-red-600 px-2 py-0.5 font-semibold text-white">{member.pendingRequests} pendientes</span>
+            )}
+            {(member.inProgressRequests ?? 0) > 0 && (
+              <span className="rounded-full bg-amber-500 px-2 py-0.5 font-semibold text-[#0b1120]">{member.inProgressRequests} en proceso</span>
+            )}
+          </span>
         ) : (
           <span className="text-ink/50">Sin pendientes</span>
         )

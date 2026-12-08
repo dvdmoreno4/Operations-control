@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react';
 import { departmentsOf, DEPARTMENTS, stationsOf, zonesOf, type AreaKey, type DepartmentKey, type Zone } from '../../lib/floorplan';
-import type { Member } from '../../lib/kpis';
+import { REQUEST_BADGE_COLORS, requestBadge, type Member } from '../../lib/kpis';
 
 /** SVG viewBox of the plan. StationPopover uses it to place itself over a station. */
 export const PLAN_VIEWBOX = { x: -8, y: -8, width: 356, height: 286 };
@@ -74,10 +74,12 @@ export function FloorPlan({ area, membersByStation, selectedStationId, highlight
         const member = membersByStation.get(station.id);
         const selected = station.id === selectedStationId;
         const dimmed = highlighted !== null && highlighted !== (member?.departmentKey ?? station.department);
-        const pending = member?.pendingRequests ?? 0;
-        const label = member
-          ? `${station.id}: ${member.name}${pending ? `, ${pending} solicitud${pending === 1 ? '' : 'es'} pendiente${pending === 1 ? '' : 's'}` : ''}`
-          : `${station.id}: estación vacía`;
+        const badge = requestBadge(member);
+        const plural = (badge?.count ?? 0) === 1 ? '' : 's';
+        const badgeText = badge
+          ? `, ${badge.count} solicitud${plural ? 'es' : ''} ${badge.status === 'pendiente' ? `pendiente${plural}` : 'en proceso'}`
+          : '';
+        const label = member ? `${station.id}: ${member.name}${badgeText}` : `${station.id}: estación vacía`;
         return (
           <g
             key={station.id}
@@ -107,7 +109,7 @@ export function FloorPlan({ area, membersByStation, selectedStationId, highlight
             <g className="transition-transform origin-center [transform-box:fill-box] group-hover:scale-110">
               {member ? <PcIcon x={station.x} y={station.y} /> : <InactiveDot x={station.x} y={station.y} />}
             </g>
-            {pending > 0 && <RequestBadge x={station.x + 7} y={station.y - 7} count={pending} />}
+            {badge && <RequestBadge x={station.x + 7} y={station.y - 7} count={badge.count} color={badge.color} />}
           </g>
         );
       })}
@@ -136,11 +138,13 @@ function PcIcon({ x, y }: { x: number; y: number }) {
 }
 
 /** Red notification circle with the number of pending requests. */
-function RequestBadge({ x, y, count }: { x: number; y: number; count: number }) {
+function RequestBadge({ x, y, count, color }: { x: number; y: number; count: number; color: string }) {
+  // Amber (en proceso) needs dark text for contrast; red keeps white.
+  const ink = color === REQUEST_BADGE_COLORS.en_proceso ? '#0b1120' : '#ffffff';
   return (
     <g className="pointer-events-none" aria-hidden>
-      <circle cx={x} cy={y} r={4.4} fill="#dc2626" stroke="#0b1120" strokeWidth={0.8} />
-      <text x={x} y={y + 1.75} textAnchor="middle" fontSize={count > 9 ? 4 : 5} fontWeight={700} fill="#ffffff">
+      <circle cx={x} cy={y} r={4.4} fill={color} stroke="#0b1120" strokeWidth={0.8} />
+      <text x={x} y={y + 1.75} textAnchor="middle" fontSize={count > 9 ? 4 : 5} fontWeight={700} fill={ink}>
         {count > 9 ? '9+' : count}
       </text>
     </g>

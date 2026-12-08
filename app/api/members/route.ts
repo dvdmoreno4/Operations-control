@@ -13,11 +13,16 @@ export const GET = route(async (): Promise<{ members: Member[] }> => {
       // '*' so a column added by a pending migration never breaks the plan.
       .select('*')
       .order('period', { ascending: false }),
-    client.from('member_requests').select('member_id').eq('kind', 'solicitud').in('status', ['pendiente', 'en_proceso']),
+    client.from('member_requests').select('member_id, status').eq('kind', 'solicitud').in('status', ['pendiente', 'en_proceso']),
   ]);
 
+  // Open requests per member, split by status: pending ones turn the plan badge red, in-progress ones amber.
   const pending = new Map<string, number>();
-  for (const row of unwrap(requestRows)) pending.set(row.member_id, (pending.get(row.member_id) ?? 0) + 1);
+  const inProgress = new Map<string, number>();
+  for (const row of unwrap(requestRows)) {
+    const counter = row.status === 'en_proceso' ? inProgress : pending;
+    counter.set(row.member_id, (counter.get(row.member_id) ?? 0) + 1);
+  }
 
   // Rows are sorted newest first, so the first row seen per member is its latest period.
   const latest = new Map<string, { period: string; score: number }>();
@@ -35,6 +40,7 @@ export const GET = route(async (): Promise<{ members: Member[] }> => {
       role: row.role,
       departmentKey: row.department_key ?? null,
       pendingRequests: pending.get(row.id) ?? 0,
+      inProgressRequests: inProgress.get(row.id) ?? 0,
       latestScore: latest.get(row.id)?.score ?? null,
       latestPeriod: latest.get(row.id)?.period ?? null,
     })),

@@ -1,7 +1,7 @@
 import { CodeXml } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { AREAS, DEV_ROW_COLORS, devRowOf, stationsOf } from '../../lib/floorplan';
-import type { Member } from '../../lib/kpis';
+import { requestBadge, type Member } from '../../lib/kpis';
 import { secondaryButton, TableFrame, Td, Th } from '../ui';
 
 type Props = {
@@ -117,7 +117,18 @@ export function DevAreaPanel({ membersByStation, selectedStationId, onSelectStat
                       )}
                     </Td>
                     <Td className="text-ink/70">{m?.role ?? ''}</Td>
-                    <Td right>{m?.pendingRequests ? <span className="font-semibold text-danger">{m.pendingRequests}</span> : '-'}</Td>
+                    <Td right>
+                      {(() => {
+                        const badge = requestBadge(m);
+                        return badge ? (
+                          <span className="font-semibold" style={{ color: badge.color }} title={badge.status === 'pendiente' ? 'Pendientes' : 'En proceso'}>
+                            {badge.count}
+                          </span>
+                        ) : (
+                          '-'
+                        );
+                      })()}
+                    </Td>
                   </tr>
                 );
               })}

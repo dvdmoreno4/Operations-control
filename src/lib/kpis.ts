@@ -9,14 +9,31 @@ export type Member = {
   role: string;
   /** Department the member belongs to; null means the department of their station. */
   departmentKey: DepartmentKey | null;
-  /** Requests still pending or in progress, shown as a badge on the plan. */
+  /** Requests not started yet: red badge on the plan. */
   pendingRequests: number;
+  /** Requests in progress: amber badge on the plan when nothing is pending. Optional for older clients. */
+  inProgressRequests?: number;
   /** Total score of the member's most recent KPI period, or null without records. */
   latestScore: number | null;
   latestPeriod: string | null;
 };
 
 /** Department used for the member's KPIs: their own, or their station's. */
+/** Colors of the request badge, matching the Pendiente and En proceso status chips. */
+export const REQUEST_BADGE_COLORS = { pendiente: '#dc2626', en_proceso: '#f59e0b' } as const;
+
+/**
+ * Badge of a member's open requests: red with the pending count while any is pending, else amber
+ * with the in-progress count, else none.
+ */
+export function requestBadge(member: Pick<Member, 'pendingRequests' | 'inProgressRequests'> | undefined) {
+  const pending = member?.pendingRequests ?? 0;
+  const inProgress = member?.inProgressRequests ?? 0;
+  if (pending > 0) return { status: 'pendiente' as const, count: pending, color: REQUEST_BADGE_COLORS.pendiente };
+  if (inProgress > 0) return { status: 'en_proceso' as const, count: inProgress, color: REQUEST_BADGE_COLORS.en_proceso };
+  return null;
+}
+
 export const memberDepartment = (member: Pick<Member, 'departmentKey' | 'stationId'>): DepartmentKey | null =>
   member.departmentKey ?? findStation(member.stationId)?.department ?? null;
 
