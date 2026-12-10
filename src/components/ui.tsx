@@ -17,7 +17,7 @@ export function Collapsible({
   title: string;
   icon: LucideIcon;
   summary?: ReactNode;
-  /** Short tag next to the title, e.g. the share of this KPI in the total ("33,3 % del KPI"). */
+  /** Short tag next to the title, e.g. the share of this KPI in the total ("50 % del KPI"). */
   share?: string;
   defaultOpen?: boolean;
   children: ReactNode;

@@ -103,7 +103,7 @@ export function ProjectsSection({ memberId, period, admin, members, onScoreChang
           {scores && (
             <p className="mt-2 border-t border-border pt-2 text-ink/70">
               <span className="font-semibold text-violet-700">Plus por colaboración: +{scores.collabBonus}</span> sobre el KPI central (+
-              {COLLAB_BONUS_PER_PROJECT} por cada proyecto de otro compañero en el que colabora, según su avance; máx. +{MAX_COLLAB_BONUS}).
+              {COLLAB_BONUS_PER_PROJECT} por cada proyecto de otro compañero en el que colabora; máx. +{MAX_COLLAB_BONUS}).
               {scores.collaborations.length > 0 &&
                 ` Colabora en: ${scores.collaborations.map((c) => `${c.project} (${c.progress}%)`).join(', ')}.`}
             </p>

@@ -81,12 +81,14 @@ export const evaluationFromRow = (row: Record<string, unknown>): DiscretionaryEv
   note: String(row.note ?? ''),
 });
 
-/** Measured segments of the central KPI, averaged with 1/3 each. */
+/** Measured segments of the central KPI (Operaciones) and their weights, which add up to 1. */
 export const SCORE_SEGMENTS = [
-  { key: 'scoreOperational', label: 'Resultados operativos', weight: 1 / 3, color: '#283d8c' },
-  { key: 'scoreProjects', label: 'Proyectos', weight: 1 / 3, color: '#14b8a6' },
-  { key: 'scoreScreenTime', label: 'Tiempo en pantalla', weight: 1 / 3, color: '#eab308' },
+  { key: 'scoreOperational', label: 'Resultados operativos', weight: 0.5, color: '#283d8c' },
+  { key: 'scoreProjects', label: 'Proyectos', weight: 0.45, color: '#14b8a6' },
+  { key: 'scoreScreenTime', label: 'Tiempo en pantalla', weight: 0.05, color: '#eab308' },
 ] as const satisfies readonly { key: keyof KpiValues; label: string; weight: number; color: string }[];
+
+export type ScoreSegmentKey = (typeof SCORE_SEGMENTS)[number]['key'];
 
 /** The administrator's semester evaluation, averaged with the computed KPI into the general KPI. */
 export const DISCRETIONARY_SEGMENT = { label: 'Evaluación del administrador', color: '#64748b' } as const;
@@ -100,9 +102,9 @@ type ScoreInput = Pick<KpiValues, (typeof SCORE_SEGMENTS)[number]['key']> & {
 const round1 = (value: number) => Math.round(value * 10) / 10;
 const clamp100 = (value: number) => Math.max(0, Math.min(100, round1(value)));
 
-/** Central KPI: average of operativa, proyectos and pantalla (0-100). */
+/** Central KPI: weighted average of operativa (50%), proyectos (45%) and pantalla (5%), 0-100. */
 export function centralScore(values: ScoreInput): number {
-  return round1(SCORE_SEGMENTS.reduce((sum, segment) => sum + values[segment.key], 0) / SCORE_SEGMENTS.length);
+  return round1(SCORE_SEGMENTS.reduce((sum, segment) => sum + values[segment.key] * segment.weight, 0));
 }
 
 /** Computed KPI: central KPI plus the activities adjustment and the collaboration bonus, within 0-100. */
@@ -121,15 +123,19 @@ export function totalScore(values: ScoreInput): number {
 }
 
 /**
- * Share of each component in the general KPI. Without an administrator evaluation the three measured
- * components are 1/3 each; with one, the computed KPI is half of the general KPI, so each is 1/6 and
- * the evaluation is 1/2. Bonuses are points on top, not shares.
+ * Share of each component in the general KPI. Without an administrator evaluation each measured
+ * component weighs its segment weight; with one, the computed KPI is half of the general KPI, so each
+ * component weighs half its weight and the evaluation 1/2. Bonuses are points on top, not shares.
  */
-export function kpiShares(evaluated: boolean): { component: number; evaluation: number } {
-  return evaluated ? { component: 1 / 6, evaluation: 1 / 2 } : { component: 1 / 3, evaluation: 0 };
+export function kpiShares(evaluated: boolean): Record<ScoreSegmentKey, number> & { evaluation: number } {
+  const factor = evaluated ? 1 / 2 : 1;
+  const shares = Object.fromEntries(SCORE_SEGMENTS.map((s) => [s.key, s.weight * factor])) as Record<ScoreSegmentKey, number>;
+  return { ...shares, evaluation: evaluated ? 1 / 2 : 0 };
 }
 
-/** 1/3 -> "33,3 %". */
+export const segmentWeightOf = (key: ScoreSegmentKey) => SCORE_SEGMENTS.find((s) => s.key === key)?.weight ?? 0;
+
+/** 0.225 -> "22,5 %". */
 export const sharePercent = (share: number) => `${(Math.round(share * 1000) / 10).toLocaleString('es')} %`;
 
 /** Achieved over goal, in percent. Null when there is no goal. */

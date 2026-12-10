@@ -5,7 +5,7 @@ import { centralScore, computedScore, evaluationFromRow, recordFromRow, totalSco
 import { buildReport } from '../src/lib/reportData.ts';
 import { aggregateByMember } from '../src/lib/stats.ts';
 
-const base = { scoreOperational: 80, scoreProjects: 60, scoreScreenTime: 70, scoreExtra: 0 };
+const base = { scoreOperational: 70, scoreProjects: 70, scoreScreenTime: 70, scoreExtra: 0 };
 const month = (memberId, period) => ({
   memberId,
   period,
@@ -23,7 +23,7 @@ const month = (memberId, period) => ({
 
 test('monthly records never carry the administrator evaluation', () => {
   // Even with the old migration-013 columns filled, a month keeps its three components.
-  const record = recordFromRow({ period: '2026-11-01', score_operational: 80, score_projects: 60, score_screen_time: 70, score_discretionary: '10' });
+  const record = recordFromRow({ period: '2026-11-01', score_operational: 70, score_projects: 70, score_screen_time: 70, score_discretionary: '10' });
   assert.equal(record.scoreDiscretionary, undefined);
   assert.equal(centralScore(record), 70);
   assert.equal(totalScore(record), 70);
@@ -69,12 +69,22 @@ test('reports use the evaluation for the semester, never for a month', () => {
 
 test('each KPI shows its share of the general KPI', async () => {
   const { kpiShares, sharePercent } = await import('../src/lib/kpis.ts');
-  assert.deepEqual(kpiShares(false), { component: 1 / 3, evaluation: 0 });
-  assert.deepEqual(kpiShares(true), { component: 1 / 6, evaluation: 1 / 2 });
+  assert.deepEqual(kpiShares(false), { scoreOperational: 0.5, scoreProjects: 0.45, scoreScreenTime: 0.05, evaluation: 0 });
+  assert.deepEqual(kpiShares(true), { scoreOperational: 0.25, scoreProjects: 0.225, scoreScreenTime: 0.025, evaluation: 0.5 });
   // Shares add up to the whole KPI.
-  const s = kpiShares(true);
-  assert.equal(Math.round((3 * s.component + s.evaluation) * 1000) / 1000, 1);
-  assert.equal(sharePercent(1 / 3), '33,3 %');
-  assert.equal(sharePercent(1 / 6), '16,7 %');
-  assert.equal(sharePercent(1 / 2), '50 %');
+  for (const evaluated of [false, true]) {
+    const s = kpiShares(evaluated);
+    assert.equal(Math.round((s.scoreOperational + s.scoreProjects + s.scoreScreenTime + s.evaluation) * 1000) / 1000, 1);
+  }
+  assert.equal(sharePercent(0.5), '50 %');
+  assert.equal(sharePercent(0.45), '45 %');
+  assert.equal(sharePercent(0.05), '5 %');
+  assert.equal(sharePercent(0.225), '22,5 %');
+});
+
+test('Operaciones weights: operativa 50%, proyectos 45%, pantalla 5%', () => {
+  assert.equal(centralScore({ scoreOperational: 100, scoreProjects: 0, scoreScreenTime: 0 }), 50);
+  assert.equal(centralScore({ scoreOperational: 0, scoreProjects: 100, scoreScreenTime: 0 }), 45);
+  assert.equal(centralScore({ scoreOperational: 0, scoreProjects: 0, scoreScreenTime: 100 }), 5);
+  assert.equal(centralScore({ scoreOperational: 80, scoreProjects: 60, scoreScreenTime: 40 }), 69);
 });

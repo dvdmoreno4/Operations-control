@@ -74,7 +74,7 @@ export function ActivitiesSection({ memberId, period, admin, onScoreChanged, onE
           </span>
         </div>
         <p className="mt-1 text-ink/60">
-          Plus {points(score.bonus)} por {score.doneCount} actividades realizadas (máx. +{MAX_ACTIVITY_BONUS}). Las actividades son un adicional:
+          Plus {points(score.bonus)} por {score.doneCount} actividades realizadas (cada tipo tiene su tope; en total máx. +{MAX_ACTIVITY_BONUS}). Las actividades son un adicional:
           no hacerlas no resta, salvo el conversatorio, que es obligatorio y resta{' '}
           {ACTIVITY_INFO.conversatorio.penalty} pts cada vez que se marca como no realizado (máx. −{MAX_ACTIVITY_PENALTY}).
           {score.penalty > 0 && <span className="font-semibold text-danger"> Este mes resta −{String(score.penalty).replace('.', ',')}.</span>}
@@ -88,14 +88,15 @@ export function ActivitiesSection({ memberId, period, admin, onScoreChanged, onE
           {ACTIVITY_KINDS.map((kind) => {
             const list = month.filter((a) => a.kind === kind);
             const done = list.filter((x) => x.done === true).length;
-            const { bonus, penalty } = ACTIVITY_INFO[kind];
+            const { bonus, maxBonus, penalty } = ACTIVITY_INFO[kind];
             return (
               <li key={kind} className="space-y-2 rounded-lg border border-border p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold">
                     {ACTIVITY_INFO[kind].label}{' '}
                     <span className="text-xs font-normal text-ink/50">
-                      · {points(bonus)} realizada{penalty > 0 ? ` · ${points(-penalty)} no realizada` : ''} · {done} de {list.length} realizadas
+                      · {points(bonus)} cada una (máx. {points(maxBonus)}){penalty > 0 ? ` · ${points(-penalty)} no realizada` : ''} · {done} de{' '}
+                      {list.length} realizadas
                     </span>
                   </p>
                   {adding !== kind && (

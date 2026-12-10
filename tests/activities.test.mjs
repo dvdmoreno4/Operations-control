@@ -39,9 +39,15 @@ test('a missed conversatorio lowers the central KPI, never below 0', () => {
   assert.equal(totalScore({ scoreOperational: 2, scoreProjects: 2, scoreScreenTime: 2, scoreExtra: -10 }), 0);
 });
 
-test('the monthly bonus is capped', () => {
-  const many = Array.from({ length: 10 }, () => a('proyecto_adicional', true));
-  assert.equal(activityBonus(many, '2026-11').bonus, MAX_ACTIVITY_BONUS);
+test('each activity adds 1 point, capped per kind', () => {
+  const times = (kind, n) => Array.from({ length: n }, () => a(kind, true));
+  assert.equal(activityBonus(times('colaboracion_comercial', 3), '2026-11').bonus, 3);
+  assert.equal(activityBonus(times('colaboracion_comercial', 15), '2026-11').bonus, 10);
+  assert.equal(activityBonus(times('colaboracion_areas', 12), '2026-11').bonus, 10);
+  assert.equal(activityBonus(times('proyecto_adicional', 8), '2026-11').bonus, 5);
+  // Every kind at its cap: 10 + 10 + 5 + conversatorios.
+  const all = ['colaboracion_comercial', 'colaboracion_areas', 'proyecto_adicional', 'conversatorio'].flatMap((kind) => times(kind, 20));
+  assert.equal(activityBonus(all, '2026-11').bonus, MAX_ACTIVITY_BONUS);
 });
 
 test('the bonus adds on top of the central KPI, which only weighs operativa, proyectos and pantalla', () => {

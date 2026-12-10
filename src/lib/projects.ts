@@ -20,8 +20,8 @@ export const MAX_MANUAL_PROGRESS = 49;
 /** Share of a project's progress a collaborator earns in the collaboration bonus (relative to its owner). */
 export const COLLABORATOR_SHARE = 0.5;
 
-/** Bonus on top of the central KPI for each collaborated project at 100% progress (pro rata below). */
-export const COLLAB_BONUS_PER_PROJECT = 5;
+/** Bonus on top of the central KPI for each project the member collaborates on. */
+export const COLLAB_BONUS_PER_PROJECT = 2;
 /** Most collaboration bonus a month. */
 export const MAX_COLLAB_BONUS = 10;
 
@@ -160,7 +160,7 @@ export function projectScore(projects: (Pick<Project, 'name' | 'events'> & { sha
 /**
  * Member's scores from projects for a month: the project score counts only the projects they own
  * (goal: one completed a quarter); collaborating on other members' projects adds a bonus on top of
- * the central KPI, COLLAB_BONUS_PER_PROJECT per project at its progress (50% -> +2.5), capped at
+ * the central KPI, COLLAB_BONUS_PER_PROJECT for each collaborated project, capped at
  * MAX_COLLAB_BONUS. Projects completed before the quarter began do not count.
  */
 export function memberProjectScores(
@@ -176,6 +176,6 @@ export function memberProjectScores(
     projects.filter((p) => p.memberId !== memberId && p.collaborators.some((c) => c.memberId === memberId)),
     period,
   );
-  const collabBonus = Math.min(MAX_COLLAB_BONUS, round1((collab.points / 100) * COLLAB_BONUS_PER_PROJECT));
+  const collabBonus = Math.min(MAX_COLLAB_BONUS, collab.counted.length * COLLAB_BONUS_PER_PROJECT);
   return { owned, collabBonus, collaborations: collab.counted };
 }

@@ -72,7 +72,7 @@ test('collaborating adds a bonus on top of the central KPI; the project score co
 
   const helper = memberProjectScores([project], 'helper', '2026-11');
   assert.equal(helper.owned.score, 0);
-  assert.equal(helper.collabBonus, COLLAB_BONUS_PER_PROJECT * 0.5);
+  assert.equal(helper.collabBonus, COLLAB_BONUS_PER_PROJECT);
 
   const stranger = memberProjectScores([project], 'stranger', '2026-11');
   assert.equal(stranger.owned.score + stranger.collabBonus, 0);
@@ -80,7 +80,9 @@ test('collaborating adds a bonus on top of the central KPI; the project score co
 
 test('the collaboration bonus is capped and adds to the total score', () => {
   const done = (name) => ({ name, memberId: 'other', collaborators: [{ memberId: 'me', name: 'Yo' }], events: [ev('culminado', 100, '2026-10-01T10:00:00Z')] });
-  const { collabBonus } = memberProjectScores([done('A'), done('B'), done('C')], 'me', '2026-11');
+  // 2 points per collaborated project: 3 projects -> +6, 6 projects -> capped at +10.
+  assert.equal(memberProjectScores(['A', 'B', 'C'].map(done), 'me', '2026-11').collabBonus, 6);
+  const { collabBonus } = memberProjectScores(['A', 'B', 'C', 'D', 'E', 'F'].map(done), 'me', '2026-11');
   assert.equal(collabBonus, MAX_COLLAB_BONUS);
   assert.equal(totalScore({ scoreOperational: 60, scoreProjects: 60, scoreScreenTime: 60, scoreExtra: 0, scoreCollab: 5 }), 65);
 });

@@ -10,6 +10,8 @@ import {
   centralScore,
   compliance,
   kpiShares,
+  segmentWeightOf,
+  type ScoreSegmentKey,
   sharePercent,
   computedScore,
   DISCRETIONARY_SEGMENT,
@@ -33,7 +35,7 @@ import { cn } from '../../lib/cn';
 import { average, monthsOf, semesterLabel, semesterOf } from '../../lib/semester';
 import { aggregateByMember } from '../../lib/stats';
 import { MAX_ACTIVITY_BONUS, MAX_ACTIVITY_PENALTY } from '../../lib/activities';
-import { MAX_COLLAB_BONUS } from '../../lib/projects';
+import { COLLAB_BONUS_PER_PROJECT, MAX_COLLAB_BONUS } from '../../lib/projects';
 
 type Shared = { onChanged: () => Promise<void>; onError: (error: unknown) => void };
 
@@ -226,9 +228,10 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
   const evaluation = evaluations.find((e) => e.semester === semester);
   // Share of each KPI in the general KPI (depends on whether the semester has an evaluation).
   const shares = kpiShares(Boolean(evaluation));
-  const componentShare = evaluation
-    ? `${sharePercent(1 / 3)} del KPI mensual · ${sharePercent(shares.component)} del semestral`
-    : `${sharePercent(shares.component)} del KPI`;
+  const componentShare = (key: ScoreSegmentKey) =>
+    evaluation
+      ? `${sharePercent(segmentWeightOf(key))} del KPI mensual · ${sharePercent(shares[key])} del semestral`
+      : `${sharePercent(shares[key])} del KPI`;
   const discretionary = (
     <Collapsible
       title={`Evaluación semestral del administrador · ${semesterLabel(semester)}`}
@@ -309,7 +312,7 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
         <Collapsible
           title="Resultados operativos · IB y MetaTrader 5"
           icon={TrendingUp}
-          share={componentShare}
+          share={componentShare('scoreOperational')}
           summary={scoreChip(record?.scoreOperational)}
         >
           <IbReportSection memberId={member.id} onError={onError} onScored={refresh} />
@@ -318,7 +321,7 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
         <Collapsible
           title="Tiempo en pantalla"
           icon={Monitor}
-          share={componentShare}
+          share={componentShare('scoreScreenTime')}
           summary={
             <span className="rounded-full bg-border/50 px-2 py-0.5 font-semibold tabular-nums text-ink">
               {record?.screenHours ?? 0} / {SCREEN_HOURS_GOAL} h
@@ -335,7 +338,7 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
         <Collapsible
           title="Proyectos"
           icon={FolderKanban}
-          share={`${componentShare} · colaboración: plus hasta +${MAX_COLLAB_BONUS}`}
+          share={`${componentShare('scoreProjects')} · colaboración: +${COLLAB_BONUS_PER_PROJECT} por proyecto (máx. +${MAX_COLLAB_BONUS})`}
           summary={scoreChip(record?.scoreProjects)}
         >
           <ProjectsSection memberId={member.id} period={period} admin={admin} members={members} onScoreChanged={refresh} onError={onError} />
