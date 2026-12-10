@@ -1,6 +1,6 @@
 // Investment recommendations of members "sin operación" and their monthly score. Shared by API and UI.
 
-import { ANNUAL_RETURN_GOAL_PCT, RECOMMENDATION_ANNUAL_GOAL_PCT } from './goals';
+import { RECOMMENDATION_ANNUAL_GOAL_PCT } from './goals';
 
 export type InvestmentRecommendation = {
   id: string;
@@ -18,10 +18,10 @@ export type InvestmentRecommendation = {
 export const MONTHLY_RECOMMENDATION_GOAL_PCT = Math.round((RECOMMENDATION_ANNUAL_GOAL_PCT / 12) * 100) / 100;
 
 /**
- * Monthly goal of the recommendations of members who trade: they count as the "rendimiento por
- * recomendaciones" part of their operational score, measured against the 25% annual IB goal.
+ * Monthly goal of the recommendations of members who trade (their "rendimiento por recomendaciones"
+ * part of the operational score): the same 15% annual recommendations goal.
  */
-export const OPERATIVE_MONTHLY_RECOMMENDATION_GOAL_PCT = Math.round((ANNUAL_RETURN_GOAL_PCT / 12) * 100) / 100;
+export const OPERATIVE_MONTHLY_RECOMMENDATION_GOAL_PCT = MONTHLY_RECOMMENDATION_GOAL_PCT;
 
 /** Share of the operational KPI of members who trade that comes from their recommendations. */
 export const OPERATIVE_RECOMMENDATIONS_WEIGHT = 0.15;

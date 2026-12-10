@@ -88,8 +88,8 @@ test('component averages only count the members whose profile uses them', () => 
 test('operational KPI of members who trade: reports 85%, recommendations performance 15%', async () => {
   const { combineOperational, OPERATIVE_MONTHLY_RECOMMENDATION_GOAL_PCT } = await import('../src/lib/recommendations.ts');
   const { recommendationsPart } = await import('../src/lib/ib/score.ts');
-  // 25% a year / 12 for members who trade.
-  assert.equal(OPERATIVE_MONTHLY_RECOMMENDATION_GOAL_PCT, 2.08);
+  // Same 15% a year / 12 as the members sin operación.
+  assert.equal(OPERATIVE_MONTHLY_RECOMMENDATION_GOAL_PCT, 1.25);
   assert.equal(combineOperational([80, 90], 100), 87.3);
   // Without recommendations with a result, the reports are the whole operational KPI.
   assert.equal(combineOperational([80, 90], null), 85);

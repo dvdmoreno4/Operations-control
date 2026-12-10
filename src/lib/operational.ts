@@ -14,7 +14,7 @@ type Row = Record<string, unknown>;
 /**
  * Sets score_operational of a member's month: the average score of their Interactive Brokers and
  * MetaTrader 5 reports of that month (rentabilidad, riesgo, consistencia) at 85%, plus the performance
- * of their investment recommendations with a result (against the 25% annual goal) at 15%. Leaves it
+ * of their investment recommendations with a result (against the 15% annual recommendations goal) at 15%. Leaves it
  * untouched when there is neither.
  */
 export async function recomputeOperational(memberId: string, month: string) {
