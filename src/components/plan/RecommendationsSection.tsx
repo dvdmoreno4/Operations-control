@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../lib/apiClient';
 import { RECOMMENDATION_ANNUAL_GOAL_PCT } from '../../lib/goals';
-import { MONTHLY_RECOMMENDATION_GOAL_PCT, recommendationScore, type InvestmentRecommendation } from '../../lib/recommendations';
+import { recommendationScore, type InvestmentRecommendation } from '../../lib/recommendations';
 import { Field, inputClass, primaryButton, secondaryButton } from '../ui';
 
 type Props = {
@@ -10,6 +10,10 @@ type Props = {
   period: string;
   onScoreChanged: () => Promise<void>;
   onError: (error: unknown) => void;
+  /** Annual return goal of the recommendations, in % (15 sin operación, 25 for members who trade). */
+  annualGoalPct?: number;
+  /** Note under the summary, e.g. how the score enters the operational KPI. */
+  note?: string;
 };
 
 const pct = (v: number) => `${v > 0 ? '+' : ''}${String(v).replace('.', ',')} %`;
@@ -18,7 +22,8 @@ const pct = (v: number) => `${v > 0 ? '+' : ''}${String(v).replace('.', ',')} %`
  * Investment recommendations of a member "sin operación": their operational result. The month's score
  * is the average return of the recommendations with a result over the monthly goal.
  */
-export function RecommendationsSection({ memberId, period, onScoreChanged, onError }: Props) {
+export function RecommendationsSection({ memberId, period, onScoreChanged, onError, annualGoalPct = RECOMMENDATION_ANNUAL_GOAL_PCT, note }: Props) {
+  const monthlyGoal = Math.round((annualGoalPct / 12) * 100) / 100;
   const [items, setItems] = useState<InvestmentRecommendation[] | null>(null);
 
   const load = useCallback(async () => {
@@ -45,7 +50,7 @@ export function RecommendationsSection({ memberId, period, onScoreChanged, onErr
   }
 
   const month = (items ?? []).filter((r) => r.period === period);
-  const score = recommendationScore(month, period);
+  const score = recommendationScore(month, period, monthlyGoal);
 
   return (
     <div className="space-y-3 text-xs">
@@ -58,9 +63,10 @@ export function RecommendationsSection({ memberId, period, onScoreChanged, onErr
           </span>
         </div>
         <p className="mt-1 text-ink/60">
-          Meta mensual {pct(MONTHLY_RECOMMENDATION_GOAL_PCT)} ({RECOMMENDATION_ANNUAL_GOAL_PCT} % anual / 12): con esa rentabilidad media la nota es 100. Cuentan las
+          Meta mensual {pct(monthlyGoal)} ({annualGoalPct} % anual / 12): con esa rentabilidad media la nota es 100. Cuentan las
           recomendaciones con resultado ({score.withResult} de {score.total} este mes).
         </p>
+        {note && <p className="mt-1 text-ink/60">{note}</p>}
       </div>
 
       {items === null ? (

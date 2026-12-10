@@ -2,7 +2,7 @@
 // Same four parts as the Interactive Brokers score, so both feed the same operational KPI.
 
 import { ANNUAL_RETURN_GOAL_PCT, proRataReturnGoal } from '../goals';
-import type { OperationalScore, Recommendation, SubScore } from '../ib/score';
+import { recommendationsPart, type OperationalScore, type Recommendation, type SubScore } from '../ib/score';
 import type { Mt5ReportData } from './report';
 
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
@@ -59,7 +59,6 @@ export function mt5Score(report: Mt5ReportData, metrics: Mt5Metrics, annualGoal 
     r.profitFactor === null ? null : scale(r.profitFactor, 0.5, 2),
     metrics.winRatePct === null ? null : scale(metrics.winRatePct, 40, 60),
   ]);
-  const disciplina = metrics.costsPct === null ? null : clamp(100 - scale(metrics.costsPct, 5, 30));
 
   const parts: SubScore[] = [
     {
@@ -82,13 +81,7 @@ export function mt5Score(report: Mt5ReportData, metrics: Mt5Metrics, annualGoal 
         .filter(Boolean)
         .join(', '),
     },
-    {
-      key: 'disciplina',
-      label: 'Disciplina',
-      weight: 0.15,
-      score: disciplina,
-      detail: metrics.costsPct === null ? 'Sin datos de costos' : `Comisiones y swaps = ${pct(metrics.costsPct)} del beneficio bruto`,
-    },
+    recommendationsPart(),
   ];
   const scored = parts.filter((p) => p.score !== null);
   const weight = scored.reduce((s, p) => s + p.weight, 0);

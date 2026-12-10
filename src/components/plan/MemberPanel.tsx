@@ -1,7 +1,8 @@
 import { FileText, FolderKanban, Gauge, Handshake, Inbox, Monitor, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
 import { DiscretionarySection } from './DiscretionarySection';
 import { openReport } from '../../lib/reportLink';
-import { SCREEN_HOURS_GOAL } from '../../lib/goals';
+import { ANNUAL_RETURN_GOAL_PCT, SCREEN_HOURS_GOAL } from '../../lib/goals';
+import { OPERATIVE_RECOMMENDATIONS_WEIGHT } from '../../lib/recommendations';
 import { ScreenTimeSection } from './ScreenTimeSection';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api } from '../../lib/apiClient';
@@ -381,6 +382,17 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
             summary={scoreChip(record?.scoreOperational)}
           >
             <IbReportSection memberId={member.id} onError={onError} onScored={refresh} />
+            <div className="mt-4 space-y-2 border-t border-border pt-4">
+              <h4 className="text-[11px] font-mono uppercase tracking-widest text-accent">Rendimiento por recomendaciones de inversión</h4>
+              <RecommendationsSection
+                memberId={member.id}
+                period={period}
+                onScoreChanged={refresh}
+                onError={onError}
+                annualGoalPct={ANNUAL_RETURN_GOAL_PCT}
+                note={`Es el ${Math.round(OPERATIVE_RECOMMENDATIONS_WEIGHT * 100)} % de los resultados operativos del mes (sustituye a "Disciplina"); el resto sale de los informes de IB y MetaTrader 5 (rentabilidad, riesgo y consistencia).`}
+              />
+            </div>
           </Collapsible>
         )}
 

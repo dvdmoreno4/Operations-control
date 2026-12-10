@@ -1,6 +1,7 @@
 // Server-only helpers for investment recommendations.
 
 import { ApiError, db, unwrap } from './api';
+import { recomputeOperational } from './operational';
 import { recommendationFromRow, recommendationScore } from './recommendations';
 
 /** Message when migration 015 is not applied yet. */
@@ -19,4 +20,6 @@ export async function recomputeRecommendationScore(memberId: string, period: str
     .upsert({ member_id: memberId, period: `${period}-01`, score_recommendations: score, updated_at: new Date().toISOString() })
     .select('member_id');
   if (error) recommendationsError(error);
+  // For members who trade, recommendations are also part of the operational KPI.
+  await recomputeOperational(memberId, period);
 }

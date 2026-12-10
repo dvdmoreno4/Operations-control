@@ -28,7 +28,28 @@ export type Metrics = {
   tradedSymbols: number;
 };
 
-export type SubScore = { key: 'rentabilidad' | 'riesgo' | 'consistencia' | 'disciplina'; label: string; weight: number; score: number | null; detail: string };
+/** 'disciplina' only appears in reports scored before it was replaced by 'recomendaciones'. */
+export type SubScore = {
+  key: 'rentabilidad' | 'riesgo' | 'consistencia' | 'recomendaciones' | 'disciplina';
+  label: string;
+  weight: number;
+  score: number | null;
+  detail: string;
+};
+
+/**
+ * Fourth part of the operational score: the investment recommendations of the month. It does not come
+ * from the broker report, so the report leaves it empty (and its score uses the other three); the
+ * month's operational KPI adds it (see recomputeOperational).
+ */
+export const RECOMMENDATIONS_PART_WEIGHT = 0.15;
+export const recommendationsPart = (): SubScore => ({
+  key: 'recomendaciones',
+  label: 'Rendimiento por recomendaciones',
+  weight: RECOMMENDATIONS_PART_WEIGHT,
+  score: null,
+  detail: 'Se toma de las recomendaciones de inversión del mes y se suma en el KPI operativo del mes',
+});
 export type OperationalScore = { score: number | null; parts: SubScore[] };
 
 export type Recommendation = { code: string; severity: 'info' | 'aviso' | 'critico'; message: string; data: Record<string, unknown> };
@@ -127,9 +148,6 @@ export function operationalScore(report: IbReportData, metrics: Metrics, setting
     risk?.sharpe == null ? null : scale(risk.sharpe, 0, 2),
   ]);
 
-  // Disciplina: fees over MTM (5% or less -> 100, 30% or more -> 0).
-  const disciplina = metrics.feesRatioPct === null ? null : clamp(100 - scale(metrics.feesRatioPct, 5, 30));
-
   const parts: SubScore[] = [
     {
       key: 'rentabilidad',
@@ -155,13 +173,7 @@ export function operationalScore(report: IbReportData, metrics: Metrics, setting
         .filter(Boolean)
         .join(', '),
     },
-    {
-      key: 'disciplina',
-      label: 'Disciplina',
-      weight: 0.15,
-      score: disciplina,
-      detail: metrics.feesRatioPct === null ? 'Sin datos de comisiones' : `Comisiones = ${pct(metrics.feesRatioPct)} del MTM`,
-    },
+    recommendationsPart(),
   ];
 
   const scored = parts.filter((p) => p.score !== null);
