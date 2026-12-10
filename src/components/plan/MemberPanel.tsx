@@ -43,12 +43,16 @@ import { SemesterProgress } from './StatsPanels';
 import { cn } from '../../lib/cn';
 import { average, monthsOf, semesterLabel, semesterOf } from '../../lib/semester';
 import { aggregateByMember } from '../../lib/stats';
-import { ACTIVITY_INFO, MAX_ACTIVITY_BONUS, MAX_ACTIVITY_PENALTY } from '../../lib/activities';
+import { ACTIVITY_INFO, ACTIVITY_KINDS, MAX_ACTIVITY_BONUS, MAX_ACTIVITY_PENALTY, type ActivityKind } from '../../lib/activities';
 import { COLLAB_BONUS_PER_PROJECT, MAX_COLLAB_BONUS } from '../../lib/projects';
 
 type Shared = { onChanged: () => Promise<void>; onError: (error: unknown) => void };
 
 const currentMonth = () => new Date().toISOString().slice(0, 7);
+
+/** For Operadores externos sin operación colaboración comercial is a KPI, outside the extraordinary activities. */
+const COMMERCIAL_KINDS: readonly ActivityKind[] = ['colaboracion_comercial'];
+const EXTRA_KINDS_WITHOUT_COMMERCIAL = ACTIVITY_KINDS.filter((kind) => kind !== 'colaboracion_comercial');
 
 export const monthLabel = (period: string) =>
   new Date(`${period}-01T00:00:00Z`).toLocaleDateString('es', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -341,12 +345,21 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
             <div className="space-y-2 text-xs">
               <p className="text-ink/60">
                 Para este perfil la colaboración comercial es un KPI, no una actividad extraordinaria: cada colaboración comercial realizada en el mes
-                suma {100 / COMMERCIAL_GOAL} puntos y con {COMMERCIAL_GOAL} se llega a 100. Se registran y se marcan como realizadas en "Actividades
-                extraordinarias", tipo Colaboración comercial.
+                suma {100 / COMMERCIAL_GOAL} puntos y con {COMMERCIAL_GOAL} se llega a 100. Regístralas aquí; un administrador las marca como
+                realizadas.
               </p>
               <p className="text-sm font-semibold tabular-nums">
                 {values.commercialDone ?? 0} de {COMMERCIAL_GOAL} colaboraciones comerciales realizadas en {monthLabel(period)}
               </p>
+              <ActivitiesSection
+                memberId={member.id}
+                period={period}
+                admin={admin}
+                onScoreChanged={refresh}
+                onError={onError}
+                kinds={COMMERCIAL_KINDS}
+                mode="kpi"
+              />
             </div>
           </Collapsible>
         )}
@@ -417,12 +430,14 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
             </span>
           }
         >
-          {commercialIsKpi && (
-            <p className="mb-3 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-ink/60">
-              Para este perfil las colaboraciones comerciales cuentan en el KPI "Colaboración comercial" y no suman como plus.
-            </p>
-          )}
-          <ActivitiesSection memberId={member.id} period={period} admin={admin} onScoreChanged={refresh} onError={onError} />
+          <ActivitiesSection
+            memberId={member.id}
+            period={period}
+            admin={admin}
+            onScoreChanged={refresh}
+            onError={onError}
+            kinds={commercialIsKpi ? EXTRA_KINDS_WITHOUT_COMMERCIAL : ACTIVITY_KINDS}
+          />
         </Collapsible>
 
         {requests}

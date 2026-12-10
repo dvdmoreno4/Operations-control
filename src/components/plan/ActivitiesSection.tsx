@@ -4,7 +4,6 @@ import {
   ACTIVITY_INFO,
   ACTIVITY_KINDS,
   activityBonus,
-  MAX_ACTIVITY_BONUS,
   MAX_ACTIVITY_PENALTY,
   type ActivityKind,
   type MemberActivity,
@@ -22,6 +21,10 @@ type Props = {
   /** Reloads the member's KPIs after the month's activities score changes. */
   onScoreChanged: () => Promise<void>;
   onError: (error: unknown) => void;
+  /** Kinds shown (default: all). */
+  kinds?: readonly ActivityKind[];
+  /** 'kpi': the kinds are a KPI, not a bonus, so the bonus texts are hidden. */
+  mode?: 'bonus' | 'kpi';
 };
 
 const points = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${String(Math.abs(n)).replace('.', ',')}`;
@@ -32,7 +35,7 @@ const STATES: { done: boolean | null; label: string; on: string }[] = [
   { done: false, label: 'No realizada', on: 'bg-red-600 text-white' },
 ];
 
-export function ActivitiesSection({ memberId, period, admin, onScoreChanged, onError }: Props) {
+export function ActivitiesSection({ memberId, period, admin, onScoreChanged, onError, kinds = ACTIVITY_KINDS, mode = 'bonus' }: Props) {
   const [items, setItems] = useState<MemberActivity[] | null>(null);
   const [adding, setAdding] = useState<ActivityKind | null>(null);
 
@@ -57,12 +60,12 @@ export function ActivitiesSection({ memberId, period, admin, onScoreChanged, onE
     }
   }
 
-  const month = useMemo(() => (items ?? []).filter((a) => a.period === period), [items, period]);
+  const month = useMemo(() => (items ?? []).filter((a) => a.period === period && kinds.includes(a.kind)), [items, period, kinds]);
   const score = activityBonus(month, period);
 
   return (
     <div className="space-y-3">
-
+      {mode === 'bonus' && (
       <div className="rounded-lg border border-border px-3 py-2 text-xs">
         <div className="flex items-baseline justify-between">
           <span className="text-[10px] font-mono uppercase tracking-wider text-ink/60">
@@ -74,18 +77,19 @@ export function ActivitiesSection({ memberId, period, admin, onScoreChanged, onE
           </span>
         </div>
         <p className="mt-1 text-ink/60">
-          Plus {points(score.bonus)} por {score.doneCount} actividades realizadas (cada tipo tiene su tope; en total máx. +{MAX_ACTIVITY_BONUS}). Las actividades son un adicional:
+          Plus {points(score.bonus)} por {score.doneCount} actividades realizadas (cada tipo tiene su tope; en total máx. +{kinds.reduce((sum, kind) => sum + ACTIVITY_INFO[kind].maxBonus, 0)}). Las actividades son un adicional:
           no hacerlas no resta, salvo el conversatorio, que es obligatorio y resta{' '}
           {ACTIVITY_INFO.conversatorio.penalty} pts cada vez que se marca como no realizado (máx. −{MAX_ACTIVITY_PENALTY}).
           {score.penalty > 0 && <span className="font-semibold text-danger"> Este mes resta −{String(score.penalty).replace('.', ',')}.</span>}
         </p>
       </div>
+      )}
 
       {items === null ? (
         <p className="text-sm text-ink/60">Cargando actividades...</p>
       ) : (
         <ul className="space-y-2">
-          {ACTIVITY_KINDS.map((kind) => {
+          {kinds.map((kind) => {
             const list = month.filter((a) => a.kind === kind);
             const done = list.filter((x) => x.done === true).length;
             const { bonus, maxBonus, penalty } = ACTIVITY_INFO[kind];
@@ -95,8 +99,12 @@ export function ActivitiesSection({ memberId, period, admin, onScoreChanged, onE
                   <p className="text-sm font-semibold">
                     {ACTIVITY_INFO[kind].label}{' '}
                     <span className="text-xs font-normal text-ink/50">
-                      · {points(bonus)} cada una (máx. {points(maxBonus)}){penalty > 0 ? ` · ${points(-penalty)} no realizada` : ''} · {done} de{' '}
-                      {list.length} realizadas
+                      {mode === 'bonus' && (
+                        <>
+                          · {points(bonus)} cada una (máx. {points(maxBonus)}){penalty > 0 ? ` · ${points(-penalty)} no realizada` : ''}{' '}
+                        </>
+                      )}
+                      · {done} de {list.length} realizadas
                     </span>
                   </p>
                   {adding !== kind && (
