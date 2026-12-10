@@ -52,11 +52,13 @@ test('other departments sin operación: proyectos 60, recomendaciones 35, pantal
   assert.equal(centralScore({ ...base, scoreScreenTime: 100 }), 5);
 });
 
-test('recommendations score: average return of the month over the monthly goal', () => {
+test('recommendations score: average return of the month over the monthly goal (15% a year)', () => {
   const rec = (period, returnPct) => ({ period, returnPct });
-  assert.equal(MONTHLY_RECOMMENDATION_GOAL_PCT, 2.08);
-  const result = recommendationScore([rec('2026-11', 1), rec('2026-11', 3), rec('2026-11', null), rec('2026-10', 50)], '2026-11');
-  assert.deepEqual({ ...result }, { score: 96.2, averageReturn: 2, withResult: 2, total: 3 });
+  // 15% a year / 12 months, apart from the 25% goal of IB and MT5.
+  assert.equal(MONTHLY_RECOMMENDATION_GOAL_PCT, 1.25);
+  const result = recommendationScore([rec('2026-11', 0.5), rec('2026-11', 1), rec('2026-11', null), rec('2026-10', 50)], '2026-11');
+  assert.deepEqual({ ...result }, { score: 64, averageReturn: 0.8, withResult: 2, total: 3 });
+  assert.equal(recommendationScore([rec('2026-11', 1.25)], '2026-11').score, 100);
   assert.equal(recommendationScore([rec('2026-11', 10)], '2026-11').score, 100);
   assert.equal(recommendationScore([rec('2026-11', -4)], '2026-11').score, 0);
   assert.equal(recommendationScore([rec('2026-11', null)], '2026-11').score, 0);

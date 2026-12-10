@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../lib/apiClient';
+import { RECOMMENDATION_ANNUAL_GOAL_PCT } from '../../lib/goals';
 import { MONTHLY_RECOMMENDATION_GOAL_PCT, recommendationScore, type InvestmentRecommendation } from '../../lib/recommendations';
 import { Field, inputClass, primaryButton, secondaryButton } from '../ui';
 
@@ -57,7 +58,7 @@ export function RecommendationsSection({ memberId, period, onScoreChanged, onErr
           </span>
         </div>
         <p className="mt-1 text-ink/60">
-          Meta mensual {pct(MONTHLY_RECOMMENDATION_GOAL_PCT)} (25 % anual / 12): con esa rentabilidad media la nota es 100. Cuentan las
+          Meta mensual {pct(MONTHLY_RECOMMENDATION_GOAL_PCT)} ({RECOMMENDATION_ANNUAL_GOAL_PCT} % anual / 12): con esa rentabilidad media la nota es 100. Cuentan las
           recomendaciones con resultado ({score.withResult} de {score.total} este mes).
         </p>
       </div>

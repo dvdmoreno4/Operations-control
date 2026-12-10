@@ -1,6 +1,6 @@
 // Investment recommendations of members "sin operación" and their monthly score. Shared by API and UI.
 
-import { ANNUAL_RETURN_GOAL_PCT } from './goals';
+import { RECOMMENDATION_ANNUAL_GOAL_PCT } from './goals';
 
 export type InvestmentRecommendation = {
   id: string;
@@ -14,8 +14,8 @@ export type InvestmentRecommendation = {
   createdAt: string;
 };
 
-/** Monthly return goal of a recommendation, in %: the annual operational goal over 12 months. */
-export const MONTHLY_RECOMMENDATION_GOAL_PCT = Math.round((ANNUAL_RETURN_GOAL_PCT / 12) * 100) / 100;
+/** Monthly return goal of a recommendation, in %: the 15% annual recommendations goal over 12 months. */
+export const MONTHLY_RECOMMENDATION_GOAL_PCT = Math.round((RECOMMENDATION_ANNUAL_GOAL_PCT / 12) * 100) / 100;
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
