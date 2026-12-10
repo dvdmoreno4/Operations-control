@@ -1,4 +1,4 @@
-// Investment recommendations of members "sin operación" and their monthly score. Shared by API and UI.
+// Investment recommendations and their score. Shared by API and UI.
 
 import { RECOMMENDATION_ANNUAL_GOAL_PCT } from './goals';
 
@@ -14,19 +14,11 @@ export type InvestmentRecommendation = {
   createdAt: string;
 };
 
-/** Monthly return goal of a recommendation, in %: the 15% annual recommendations goal over 12 months. */
-export const MONTHLY_RECOMMENDATION_GOAL_PCT = Math.round((RECOMMENDATION_ANNUAL_GOAL_PCT / 12) * 100) / 100;
-
-/**
- * Monthly goal of the recommendations of members who trade (their "rendimiento por recomendaciones"
- * part of the operational score): the same 15% annual recommendations goal.
- */
-export const OPERATIVE_MONTHLY_RECOMMENDATION_GOAL_PCT = MONTHLY_RECOMMENDATION_GOAL_PCT;
-
 /** Share of the operational KPI of members who trade that comes from their recommendations. */
 export const OPERATIVE_RECOMMENDATIONS_WEIGHT = 0.15;
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
+const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * Operational KPI of a month for a member who trades: the average of their broker reports (each scored
@@ -42,20 +34,57 @@ export function combineOperational(reportScores: number[], recommendations: numb
   return round1(parts.reduce((sum, p) => sum + p.score * p.weight, 0) / weight);
 }
 
+/** Average return of the recommendations of a month that have a result, or null when none has. */
+function monthAverage(items: Pick<InvestmentRecommendation, 'period' | 'returnPct'>[], month: string): number | null {
+  const results = items.filter((r) => r.period === month).map((r) => r.returnPct).filter((v): v is number => v !== null);
+  return results.length ? results.reduce((a, b) => a + b, 0) / results.length : null;
+}
+
+export type RecommendationScore = {
+  /** 0-100: return of the year to date over the share of the annual goal due by this month. */
+  score: number;
+  /** Average return of this month's recommendations with a result, or null. */
+  averageReturn: number | null;
+  /** Year to date: sum of the monthly average returns from January to this month, or null without results. */
+  ytdReturn: number | null;
+  /** Share of the annual goal due by this month (15% x months / 12). */
+  dueGoalPct: number;
+  /** Recommendations of this month with a result, and in total. */
+  withResult: number;
+  total: number;
+  /** Recommendations of the year to date with a result (0 = the part does not count yet). */
+  yearWithResult: number;
+};
+
 /**
- * Score (0-100) of a month: average return of the recommendations with a result, over the monthly
- * goal (the same scale as the Interactive Brokers and MT5 returns). Without results the score is 0.
+ * Score of the recommendations for a month. The goal is annual (15%), so it is measured like the
+ * broker returns: the year-to-date return (each month's average return, added up from January) over
+ * the share of the goal due by that month: 1.25% in January, 7.5% in June, 15% in December. On or above
+ * pace gives 100. Without any result in the year the score is 0.
  */
 export function recommendationScore(
   items: Pick<InvestmentRecommendation, 'period' | 'returnPct'>[],
   period: string,
-  goalPct = MONTHLY_RECOMMENDATION_GOAL_PCT,
-): { score: number; averageReturn: number | null; withResult: number; total: number } {
+  annualGoalPct = RECOMMENDATION_ANNUAL_GOAL_PCT,
+): RecommendationScore {
+  const [year, monthNumber] = period.split('-').map(Number);
+  const months = Array.from({ length: monthNumber }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+  const averages = months.map((m) => monthAverage(items, m));
+  const present = averages.filter((v): v is number => v !== null);
+  const ytdReturn = present.length ? round2(present.reduce((a, b) => a + b, 0)) : null;
+  const dueGoalPct = round2((annualGoalPct * monthNumber) / 12);
+  const score = ytdReturn === null ? 0 : Math.max(0, Math.min(100, round1((ytdReturn / dueGoalPct) * 100)));
   const month = items.filter((r) => r.period === period);
-  const results = month.map((r) => r.returnPct).filter((v): v is number => v !== null);
-  const averageReturn = results.length ? round1(results.reduce((a, b) => a + b, 0) / results.length) : null;
-  const score = averageReturn === null ? 0 : Math.max(0, Math.min(100, round1((averageReturn / goalPct) * 100)));
-  return { score, averageReturn, withResult: results.length, total: month.length };
+  const average = averages.at(-1) ?? null;
+  return {
+    score,
+    averageReturn: average === null ? null : round2(average),
+    ytdReturn,
+    dueGoalPct,
+    withResult: month.filter((r) => r.returnPct !== null).length,
+    total: month.length,
+    yearWithResult: items.filter((r) => months.includes(r.period) && r.returnPct !== null).length,
+  };
 }
 
 export function recommendationFromRow(row: Record<string, unknown>): InvestmentRecommendation {

@@ -19,11 +19,10 @@ type Props = {
 const pct = (v: number) => `${v > 0 ? '+' : ''}${String(v).replace('.', ',')} %`;
 
 /**
- * Investment recommendations of a member "sin operación": their operational result. The month's score
- * is the average return of the recommendations with a result over the monthly goal.
+ * Investment recommendations of a member. The goal is annual: the score of a month is the return of the
+ * year to date (each month's average return added up) over the share of the goal due by that month.
  */
 export function RecommendationsSection({ memberId, period, onScoreChanged, onError, annualGoalPct = RECOMMENDATION_ANNUAL_GOAL_PCT, note }: Props) {
-  const monthlyGoal = Math.round((annualGoalPct / 12) * 100) / 100;
   const [items, setItems] = useState<InvestmentRecommendation[] | null>(null);
 
   const load = useCallback(async () => {
@@ -50,21 +49,25 @@ export function RecommendationsSection({ memberId, period, onScoreChanged, onErr
   }
 
   const month = (items ?? []).filter((r) => r.period === period);
-  const score = recommendationScore(month, period, monthlyGoal);
+  const score = recommendationScore(items ?? [], period, annualGoalPct);
 
   return (
     <div className="space-y-3 text-xs">
       <div className="rounded-lg border border-border px-3 py-2">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-ink/60">Rentabilidad media del mes</span>
+          <span className="text-[10px] font-mono uppercase tracking-wider text-ink/60">Acumulado del año</span>
           <span className="text-sm font-semibold tabular-nums">
-            {score.averageReturn === null ? 'Sin resultados' : pct(score.averageReturn)}
-            <span className="text-xs font-normal text-ink/50"> · nota {score.score} / 100</span>
+            {score.ytdReturn === null ? 'Sin resultados' : pct(score.ytdReturn)}
+            <span className="text-xs font-normal text-ink/50">
+              {' '}
+              de {pct(score.dueGoalPct)} esperado · nota {score.score} / 100
+            </span>
           </span>
         </div>
         <p className="mt-1 text-ink/60">
-          Meta mensual {pct(monthlyGoal)} ({annualGoalPct} % anual / 12): con esa rentabilidad media la nota es 100. Cuentan las
-          recomendaciones con resultado ({score.withResult} de {score.total} este mes).
+          Meta anual mínima {annualGoalPct} %: a cada mes le toca su parte ({pct(score.dueGoalPct)} a {period.slice(0, 4)}-{period.slice(5, 7)}; a
+          mitad de año {pct(annualGoalPct / 2)}). El acumulado suma la rentabilidad media de cada mes desde enero. Este mes:{' '}
+          {score.averageReturn === null ? 'sin resultados' : pct(score.averageReturn)} ({score.withResult} de {score.total} con resultado).
         </p>
         {note && <p className="mt-1 text-ink/60">{note}</p>}
       </div>

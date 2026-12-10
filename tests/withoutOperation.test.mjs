@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decodeDepartment, departmentOptions, encodeDepartment } from '../src/lib/departmentOptions.ts';
 import { centralScore, computedScore, extraOf, KPI_PROFILES, memberProfile, segmentValue } from '../src/lib/kpis.ts';
-import { MONTHLY_RECOMMENDATION_GOAL_PCT, recommendationScore } from '../src/lib/recommendations.ts';
+import { recommendationScore } from '../src/lib/recommendations.ts';
 import { averageSegments } from '../src/lib/stats.ts';
 
 const member = (departmentKey, withoutOperation, stationId = 'NA-1') => ({ departmentKey, stationId, withoutOperation });
@@ -52,16 +52,21 @@ test('other departments sin operación: proyectos 60, recomendaciones 35, pantal
   assert.equal(centralScore({ ...base, scoreScreenTime: 100 }), 5);
 });
 
-test('recommendations score: average return of the month over the monthly goal (15% a year)', () => {
+test('recommendations score: the 15% goal is annual, measured on the year to date', () => {
   const rec = (period, returnPct) => ({ period, returnPct });
-  // 15% a year / 12 months, apart from the 25% goal of IB and MT5.
-  assert.equal(MONTHLY_RECOMMENDATION_GOAL_PCT, 1.25);
-  const result = recommendationScore([rec('2026-11', 0.5), rec('2026-11', 1), rec('2026-11', null), rec('2026-10', 50)], '2026-11');
-  assert.deepEqual({ ...result }, { score: 64, averageReturn: 0.8, withResult: 2, total: 3 });
-  assert.equal(recommendationScore([rec('2026-11', 1.25)], '2026-11').score, 100);
-  assert.equal(recommendationScore([rec('2026-11', 10)], '2026-11').score, 100);
-  assert.equal(recommendationScore([rec('2026-11', -4)], '2026-11').score, 0);
-  assert.equal(recommendationScore([rec('2026-11', null)], '2026-11').score, 0);
+  // By June 7.5% is due: 3% + 4.5% (each month's average) is exactly on pace.
+  const june = recommendationScore([rec('2026-02', 2), rec('2026-02', 4), rec('2026-05', 4.5), rec('2026-06', null)], '2026-06');
+  assert.deepEqual({ ...june }, { score: 100, averageReturn: null, ytdReturn: 7.5, dueGoalPct: 7.5, withResult: 0, total: 1, yearWithResult: 3 });
+  // Half of the due goal gives 50; months of another year never count.
+  assert.equal(recommendationScore([rec('2026-03', 3.75), rec('2025-12', 30)], '2026-06').score, 50);
+  // January: 1.25% due. December: the whole 15%.
+  assert.equal(recommendationScore([rec('2026-01', 1.25)], '2026-01').dueGoalPct, 1.25);
+  assert.equal(recommendationScore([rec('2026-01', 1.25)], '2026-01').score, 100);
+  assert.equal(recommendationScore([rec('2026-01', 7.5)], '2026-12').score, 50);
+  // Later months do not count towards an earlier one.
+  assert.equal(recommendationScore([rec('2026-08', 20)], '2026-06').score, 0);
+  assert.equal(recommendationScore([rec('2026-06', -4)], '2026-06').score, 0);
+  assert.equal(recommendationScore([rec('2026-06', null)], '2026-06').score, 0);
 });
 
 test('the department selector offers each Operaciones department and its sin operación variant', () => {
@@ -86,10 +91,8 @@ test('component averages only count the members whose profile uses them', () => 
 });
 
 test('operational KPI of members who trade: reports 85%, recommendations performance 15%', async () => {
-  const { combineOperational, OPERATIVE_MONTHLY_RECOMMENDATION_GOAL_PCT } = await import('../src/lib/recommendations.ts');
+  const { combineOperational } = await import('../src/lib/recommendations.ts');
   const { recommendationsPart } = await import('../src/lib/ib/score.ts');
-  // Same 15% a year / 12 as the members sin operación.
-  assert.equal(OPERATIVE_MONTHLY_RECOMMENDATION_GOAL_PCT, 1.25);
   assert.equal(combineOperational([80, 90], 100), 87.3);
   // Without recommendations with a result, the reports are the whole operational KPI.
   assert.equal(combineOperational([80, 90], null), 85);
