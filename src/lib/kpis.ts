@@ -120,6 +120,18 @@ export function totalScore(values: ScoreInput): number {
   return evaluation === null || evaluation === undefined ? computed : clamp100((computed + evaluation) / 2);
 }
 
+/**
+ * Share of each component in the general KPI. Without an administrator evaluation the three measured
+ * components are 1/3 each; with one, the computed KPI is half of the general KPI, so each is 1/6 and
+ * the evaluation is 1/2. Bonuses are points on top, not shares.
+ */
+export function kpiShares(evaluated: boolean): { component: number; evaluation: number } {
+  return evaluated ? { component: 1 / 6, evaluation: 1 / 2 } : { component: 1 / 3, evaluation: 0 };
+}
+
+/** 1/3 -> "33,3 %". */
+export const sharePercent = (share: number) => `${(Math.round(share * 1000) / 10).toLocaleString('es')} %`;
+
 /** Achieved over goal, in percent. Null when there is no goal. */
 export const compliance = ({ goal, achieved }: Pick<KpiValues, 'goal' | 'achieved'>) =>
   goal > 0 ? Math.round((achieved / goal) * 1000) / 10 : null;

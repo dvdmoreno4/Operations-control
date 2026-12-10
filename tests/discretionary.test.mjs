@@ -66,3 +66,15 @@ test('reports use the evaluation for the semester, never for a month', () => {
   assert.equal(buildReport([member], records, '2026-H2', () => true, evaluations).people[0].total, 80);
   assert.equal(buildReport([member], records, '2026-07', () => true, evaluations).people[0].total, 70);
 });
+
+test('each KPI shows its share of the general KPI', async () => {
+  const { kpiShares, sharePercent } = await import('../src/lib/kpis.ts');
+  assert.deepEqual(kpiShares(false), { component: 1 / 3, evaluation: 0 });
+  assert.deepEqual(kpiShares(true), { component: 1 / 6, evaluation: 1 / 2 });
+  // Shares add up to the whole KPI.
+  const s = kpiShares(true);
+  assert.equal(Math.round((3 * s.component + s.evaluation) * 1000) / 1000, 1);
+  assert.equal(sharePercent(1 / 3), '33,3 %');
+  assert.equal(sharePercent(1 / 6), '16,7 %');
+  assert.equal(sharePercent(1 / 2), '50 %');
+});

@@ -10,12 +10,15 @@ export function Collapsible({
   title,
   icon: Icon,
   summary,
+  share,
   defaultOpen = false,
   children,
 }: {
   title: string;
   icon: LucideIcon;
   summary?: ReactNode;
+  /** Short tag next to the title, e.g. the share of this KPI in the total ("33,3 % del KPI"). */
+  share?: string;
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
@@ -33,7 +36,12 @@ export function Collapsible({
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
           <Icon className="size-4" aria-hidden />
         </span>
-        <span className="min-w-0 flex-1 text-sm font-semibold">{title}</span>
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="text-sm font-semibold">{title}</span>
+          {share && (
+            <span className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-accent">{share}</span>
+          )}
+        </span>
         {summary && <span className="shrink-0 text-xs text-ink/70">{summary}</span>}
         <ChevronDown className={cn('size-4 shrink-0 text-ink/50 transition-transform', open && 'rotate-180')} aria-hidden />
       </button>

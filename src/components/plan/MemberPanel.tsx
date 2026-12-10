@@ -9,6 +9,8 @@ import { areaOfStation, departmentsOf, DEPARTMENTS, STATIONS, findStation } from
 import {
   centralScore,
   compliance,
+  kpiShares,
+  sharePercent,
   computedScore,
   DISCRETIONARY_SEGMENT,
   EMPTY_KPIS,
@@ -30,6 +32,8 @@ import { SemesterProgress } from './StatsPanels';
 import { cn } from '../../lib/cn';
 import { average, monthsOf, semesterLabel, semesterOf } from '../../lib/semester';
 import { aggregateByMember } from '../../lib/stats';
+import { MAX_ACTIVITY_BONUS, MAX_ACTIVITY_PENALTY } from '../../lib/activities';
+import { MAX_COLLAB_BONUS } from '../../lib/projects';
 
 type Shared = { onChanged: () => Promise<void>; onError: (error: unknown) => void };
 
@@ -220,10 +224,16 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
   // Administrator's discretionary evaluation (0-100), once per semester: every member, in both areas.
   const semester = semesterOf(period);
   const evaluation = evaluations.find((e) => e.semester === semester);
+  // Share of each KPI in the general KPI (depends on whether the semester has an evaluation).
+  const shares = kpiShares(Boolean(evaluation));
+  const componentShare = evaluation
+    ? `${sharePercent(1 / 3)} del KPI mensual · ${sharePercent(shares.component)} del semestral`
+    : `${sharePercent(shares.component)} del KPI`;
   const discretionary = (
     <Collapsible
       title={`Evaluación semestral del administrador · ${semesterLabel(semester)}`}
       icon={ShieldCheck}
+      share={isDev ? undefined : evaluation ? `${sharePercent(shares.evaluation)} del KPI semestral` : '50 % del KPI semestral al evaluarse'}
       summary={
         <span className="rounded-full bg-border/50 px-2 py-0.5 font-semibold tabular-nums text-ink">
           {evaluation ? `${evaluation.score} / 100` : 'Sin evaluar'}
@@ -296,13 +306,19 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
 
         {discretionary}
 
-        <Collapsible title="Resultados operativos · IB y MetaTrader 5" icon={TrendingUp} summary={scoreChip(record?.scoreOperational)}>
+        <Collapsible
+          title="Resultados operativos · IB y MetaTrader 5"
+          icon={TrendingUp}
+          share={componentShare}
+          summary={scoreChip(record?.scoreOperational)}
+        >
           <IbReportSection memberId={member.id} onError={onError} onScored={refresh} />
         </Collapsible>
 
         <Collapsible
           title="Tiempo en pantalla"
           icon={Monitor}
+          share={componentShare}
           summary={
             <span className="rounded-full bg-border/50 px-2 py-0.5 font-semibold tabular-nums text-ink">
               {record?.screenHours ?? 0} / {SCREEN_HOURS_GOAL} h
@@ -316,13 +332,19 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
           )}
         </Collapsible>
 
-        <Collapsible title="Proyectos" icon={FolderKanban} summary={scoreChip(record?.scoreProjects)}>
+        <Collapsible
+          title="Proyectos"
+          icon={FolderKanban}
+          share={`${componentShare} · colaboración: plus hasta +${MAX_COLLAB_BONUS}`}
+          summary={scoreChip(record?.scoreProjects)}
+        >
           <ProjectsSection memberId={member.id} period={period} admin={admin} members={members} onScoreChanged={refresh} onError={onError} />
         </Collapsible>
 
         <Collapsible
           title="Actividades extraordinarias"
           icon={Sparkles}
+          share={`Plus: +${MAX_ACTIVITY_BONUS} / −${MAX_ACTIVITY_PENALTY} pts`}
           summary={
             <span
               className={cn(
