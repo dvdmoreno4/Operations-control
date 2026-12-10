@@ -1,5 +1,6 @@
 // KPI types and scoring shared by API routes and the UI. No server-only imports here.
 
+import { ACTIVITY_INFO } from './activities';
 import { findStation, type DepartmentKey } from './floorplan';
 
 export type Member = {
@@ -9,6 +10,8 @@ export type Member = {
   role: string;
   /** Department the member belongs to; null means the department of their station. */
   departmentKey: DepartmentKey | null;
+  /** "Sin operación": the member does not trade and is scored with the sin-operación KPIs. */
+  withoutOperation?: boolean;
   /** Requests not started yet: red badge on the plan. */
   pendingRequests: number;
   /** Requests in progress: amber badge on the plan when nothing is pending. Optional for older clients. */
@@ -69,6 +72,12 @@ export type KpiRecord = KpiValues & {
   screenHours?: number | null;
   scoreCollab?: number;
   scoreDiscretionary?: number | null;
+  /** Colaboraciones comerciales done in the month (KPI of Operadores externos sin operación). */
+  commercialDone?: number;
+  /** Investment recommendations score of the month (0-100). */
+  scoreRecommendations?: number;
+  /** KPI profile of the member; set by the client from the member, 'operativo' when missing. */
+  profile?: KpiProfile;
 };
 
 /** Administrator's discretionary evaluation of one member for one semester (YYYY-H1 | YYYY-H2). */
@@ -88,7 +97,60 @@ export const SCORE_SEGMENTS = [
   { key: 'scoreScreenTime', label: 'Tiempo en pantalla', weight: 0.05, color: '#eab308' },
 ] as const satisfies readonly { key: keyof KpiValues; label: string; weight: number; color: string }[];
 
-export type ScoreSegmentKey = (typeof SCORE_SEGMENTS)[number]['key'];
+/** Every component a KPI profile can weigh. */
+export type ScoreSegmentKey = 'scoreOperational' | 'scoreProjects' | 'scoreScreenTime' | 'scoreCommercial' | 'scoreRecommendations';
+
+export const SEGMENT_INFO: Record<ScoreSegmentKey, { label: string; color: string }> = {
+  scoreOperational: { label: 'Resultados operativos', color: '#283d8c' },
+  scoreProjects: { label: 'Proyectos', color: '#14b8a6' },
+  scoreScreenTime: { label: 'Tiempo en pantalla', color: '#eab308' },
+  scoreCommercial: { label: 'Colaboración comercial', color: '#db2777' },
+  scoreRecommendations: { label: 'Recomendaciones de inversión', color: '#0891b2' },
+};
+
+/**
+ * KPI profiles. Members who trade use 'operativo'. Members "sin operación" keep their department but
+ * are scored on other components: Operadores externos sin operación on colaboración comercial (which
+ * stops being an extraordinary activity for them), the rest mainly on projects. Weights add up to 1.
+ */
+export type KpiProfile = 'operativo' | 'externos_sin_operacion' | 'sin_operacion';
+
+export const KPI_PROFILES: Record<KpiProfile, { label: string; segments: { key: ScoreSegmentKey; weight: number }[]; commercialIsKpi: boolean }> = {
+  operativo: {
+    label: 'Operativo',
+    segments: SCORE_SEGMENTS.map(({ key, weight }) => ({ key, weight })),
+    commercialIsKpi: false,
+  },
+  externos_sin_operacion: {
+    label: 'Operadores externos sin operación',
+    segments: [
+      { key: 'scoreCommercial', weight: 0.45 },
+      { key: 'scoreProjects', weight: 0.35 },
+      { key: 'scoreRecommendations', weight: 0.15 },
+      { key: 'scoreScreenTime', weight: 0.05 },
+    ],
+    commercialIsKpi: true,
+  },
+  sin_operacion: {
+    label: 'Sin operación',
+    segments: [
+      { key: 'scoreProjects', weight: 0.6 },
+      { key: 'scoreRecommendations', weight: 0.35 },
+      { key: 'scoreScreenTime', weight: 0.05 },
+    ],
+    commercialIsKpi: false,
+  },
+};
+
+/** KPI profile of a member: 'operativo' unless flagged sin operación. */
+export function memberProfile(member: Pick<Member, 'departmentKey' | 'stationId' | 'withoutOperation'> | undefined): KpiProfile {
+  if (!member?.withoutOperation) return 'operativo';
+  return memberDepartment(member) === 'operadores_externos' ? 'externos_sin_operacion' : 'sin_operacion';
+}
+
+/** Colaboraciones comerciales a month for a commercial score of 100 (each one adds 10). */
+export const COMMERCIAL_GOAL = 10;
+export const commercialScore = (done: number) => Math.max(0, Math.min(100, round1((done / COMMERCIAL_GOAL) * 100)));
 
 /** The administrator's semester evaluation, averaged with the computed KPI into the general KPI. */
 export const DISCRETIONARY_SEGMENT = { label: 'Evaluación del administrador', color: '#64748b' } as const;
@@ -97,19 +159,45 @@ type ScoreInput = Pick<KpiValues, (typeof SCORE_SEGMENTS)[number]['key']> & {
   scoreExtra?: number;
   scoreCollab?: number;
   scoreDiscretionary?: number | null;
+  commercialDone?: number;
+  scoreRecommendations?: number;
+  profile?: KpiProfile;
 };
 
-const round1 = (value: number) => Math.round(value * 10) / 10;
+function round1(value: number) {
+  return Math.round(value * 10) / 10;
+}
 const clamp100 = (value: number) => Math.max(0, Math.min(100, round1(value)));
 
-/** Central KPI: weighted average of operativa (50%), proyectos (45%) and pantalla (5%), 0-100. */
+/** Value (0-100) of one component for these values. */
+export function segmentValue(values: ScoreInput, key: ScoreSegmentKey): number {
+  if (key === 'scoreCommercial') return commercialScore(values.commercialDone ?? 0);
+  if (key === 'scoreRecommendations') return values.scoreRecommendations ?? 0;
+  return values[key] ?? 0;
+}
+
+/** Profile segments of these values (with weights). */
+export const segmentsOf = (values: { profile?: KpiProfile }) => KPI_PROFILES[values.profile ?? 'operativo'].segments;
+
+/** Central KPI: weighted sum of the profile's components (operativo: operativa 50%, proyectos 45%, pantalla 5%), 0-100. */
 export function centralScore(values: ScoreInput): number {
-  return round1(SCORE_SEGMENTS.reduce((sum, segment) => sum + values[segment.key] * segment.weight, 0));
+  return round1(segmentsOf(values).reduce((sum, segment) => sum + segmentValue(values, segment.key) * segment.weight, 0));
+}
+
+/**
+ * Activities adjustment that applies to these values: for profiles where colaboración comercial is a
+ * KPI, its activity bonus is taken out of the stored adjustment.
+ */
+export function extraOf(values: ScoreInput): number {
+  const extra = values.scoreExtra ?? 0;
+  if (!KPI_PROFILES[values.profile ?? 'operativo'].commercialIsKpi) return extra;
+  const { bonus, maxBonus } = ACTIVITY_INFO.colaboracion_comercial;
+  return round1(extra - Math.min(maxBonus, (values.commercialDone ?? 0) * bonus));
 }
 
 /** Computed KPI: central KPI plus the activities adjustment and the collaboration bonus, within 0-100. */
 export function computedScore(values: ScoreInput): number {
-  return clamp100(centralScore(values) + (values.scoreExtra ?? 0) + (values.scoreCollab ?? 0));
+  return clamp100(centralScore(values) + extraOf(values) + (values.scoreCollab ?? 0));
 }
 
 /**
@@ -127,13 +215,15 @@ export function totalScore(values: ScoreInput): number {
  * component weighs its segment weight; with one, the computed KPI is half of the general KPI, so each
  * component weighs half its weight and the evaluation 1/2. Bonuses are points on top, not shares.
  */
-export function kpiShares(evaluated: boolean): Record<ScoreSegmentKey, number> & { evaluation: number } {
+export function kpiShares(evaluated: boolean, profile: KpiProfile = 'operativo'): Partial<Record<ScoreSegmentKey, number>> & { evaluation: number } {
   const factor = evaluated ? 1 / 2 : 1;
-  const shares = Object.fromEntries(SCORE_SEGMENTS.map((s) => [s.key, s.weight * factor])) as Record<ScoreSegmentKey, number>;
+  const shares = Object.fromEntries(KPI_PROFILES[profile].segments.map((s) => [s.key, s.weight * factor]));
   return { ...shares, evaluation: evaluated ? 1 / 2 : 0 };
 }
 
-export const segmentWeightOf = (key: ScoreSegmentKey) => SCORE_SEGMENTS.find((s) => s.key === key)?.weight ?? 0;
+/** Weight of a component in a profile's monthly KPI (0 when the profile does not use it). */
+export const segmentWeightOf = (key: ScoreSegmentKey, profile: KpiProfile = 'operativo') =>
+  KPI_PROFILES[profile].segments.find((s) => s.key === key)?.weight ?? 0;
 
 /** 0.225 -> "22,5 %". */
 export const sharePercent = (share: number) => `${(Math.round(share * 1000) / 10).toLocaleString('es')} %`;
@@ -178,6 +268,8 @@ export function recordFromRow(row: Row): KpiRecord {
     scoreScreenTime: n('score_screen_time'),
     scoreExtra: n('score_extra'),
     scoreCollab: n('score_collab'),
+    commercialDone: n('commercial_done'),
+    scoreRecommendations: n('score_recommendations'),
     screenHours: row.screen_hours === null || row.screen_hours === undefined ? null : Number(row.screen_hours),
     notes: String(row.notes ?? ''),
   };

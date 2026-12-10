@@ -3,7 +3,7 @@ import { openReport } from '../../lib/reportLink';
 import { useId, useState, type ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { departmentsOf, DEPARTMENTS, type DepartmentKey } from '../../lib/floorplan';
-import { compliance, SCORE_SEGMENTS } from '../../lib/kpis';
+import { compliance, SEGMENT_INFO, type ScoreSegmentKey } from '../../lib/kpis';
 import { elapsedMonths, semesterLabel } from '../../lib/semester';
 import { groupStats, rankInDepartment, statsOfDepartment, type GroupStats, type StationStat } from '../../lib/stats';
 import { inputClass, money, secondaryButton, SignedMoney, TableFrame, Td, Th } from '../ui';
@@ -270,13 +270,13 @@ function SegmentAverages({ group }: { group: GroupStats }) {
     <div className="space-y-2">
       <h4 className="text-[10px] font-mono uppercase tracking-wider text-ink/60">Promedio por componente</h4>
       <ul className="space-y-1.5">
-        {SCORE_SEGMENTS.map((segment) => (
+        {(Object.keys(group.avgSegments) as ScoreSegmentKey[]).map((key) => ({ key, ...SEGMENT_INFO[key] })).map((segment) => (
           <li key={segment.key} className="grid grid-cols-[8rem_1fr] items-center gap-2 text-xs">
             <span className="flex items-center gap-1.5 truncate text-ink/70">
               <span className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: segment.color }} />
               {segment.label}
             </span>
-            <ScoreMeter score={group.avgSegments[segment.key]} color={segment.color} />
+            <ScoreMeter score={group.avgSegments[segment.key] ?? null} color={segment.color} />
           </li>
         ))}
       </ul>

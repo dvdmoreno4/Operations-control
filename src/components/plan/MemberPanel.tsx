@@ -1,14 +1,23 @@
-import { FileText, FolderKanban, Gauge, Inbox, Monitor, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
+import { FileText, FolderKanban, Gauge, Handshake, Inbox, Monitor, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
 import { DiscretionarySection } from './DiscretionarySection';
 import { openReport } from '../../lib/reportLink';
 import { SCREEN_HOURS_GOAL } from '../../lib/goals';
 import { ScreenTimeSection } from './ScreenTimeSection';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api } from '../../lib/apiClient';
-import { areaOfStation, departmentsOf, DEPARTMENTS, STATIONS, findStation } from '../../lib/floorplan';
+import { areaOfStation, DEPARTMENTS, STATIONS, findStation } from '../../lib/floorplan';
+import { decodeDepartment, departmentOptions, encodeDepartment } from '../../lib/departmentOptions';
+import { RecommendationsSection } from './RecommendationsSection';
 import {
   centralScore,
   compliance,
+  COMMERCIAL_GOAL,
+  extraOf,
+  KPI_PROFILES,
+  memberProfile,
+  SEGMENT_INFO,
+  segmentsOf,
+  segmentValue,
   kpiShares,
   segmentWeightOf,
   type ScoreSegmentKey,
@@ -34,7 +43,7 @@ import { SemesterProgress } from './StatsPanels';
 import { cn } from '../../lib/cn';
 import { average, monthsOf, semesterLabel, semesterOf } from '../../lib/semester';
 import { aggregateByMember } from '../../lib/stats';
-import { MAX_ACTIVITY_BONUS, MAX_ACTIVITY_PENALTY } from '../../lib/activities';
+import { ACTIVITY_INFO, MAX_ACTIVITY_BONUS, MAX_ACTIVITY_PENALTY } from '../../lib/activities';
 import { COLLAB_BONUS_PER_PROJECT, MAX_COLLAB_BONUS } from '../../lib/projects';
 
 type Shared = { onChanged: () => Promise<void>; onError: (error: unknown) => void };
@@ -66,7 +75,8 @@ export function MemberPanel({
     <section className="glass rounded-xl p-4 sm:p-6 space-y-5">
       <header className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest text-ink/60">
         <span className="size-2.5 rounded-sm" style={{ backgroundColor: department?.color }} />
-        {department?.label} · Estación {stationId}
+        {department?.label}
+        {member?.withoutOperation ? ' sin operación' : ''} · Estación {stationId}
       </header>
       {member ? (
         <MemberFile key={member.id} member={member} members={members} admin={admin} {...shared} />
@@ -116,7 +126,10 @@ function AssignForm({ stationId, onChanged, onError }: Shared & { stationId: str
 
 function MemberFile({ member, members, admin, onChanged, onError }: Shared & { member: Member; members: Member[]; admin: boolean }) {
   const [editing, setEditing] = useState(false);
-  const [records, setRecords] = useState<KpiRecord[] | null>(null);
+  const [rawRecords, setRecords] = useState<KpiRecord[] | null>(null);
+  // Every record is scored with the member's KPI profile (operativo or sin operación).
+  const profile = memberProfile(member);
+  const records = useMemo(() => rawRecords?.map((r) => ({ ...r, profile })) ?? null, [rawRecords, profile]);
   /** Administrator's semester evaluations of this member. */
   const [evaluations, setEvaluations] = useState<DiscretionaryEvaluation[]>([]);
   const [period, setPeriod] = useState(member.latestPeriod ?? currentMonth());
@@ -146,7 +159,7 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
   }
 
   const record = records?.find((r) => r.period === period);
-  const values: KpiValues & { scoreCollab?: number; scoreDiscretionary?: number | null } = record ?? EMPTY_KPIS;
+  const values: KpiRecord = record ?? { ...EMPTY_KPIS, period, profile };
   const refresh = async () => {
     await loadRecords();
     await onChanged();
@@ -227,11 +240,13 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
   const semester = semesterOf(period);
   const evaluation = evaluations.find((e) => e.semester === semester);
   // Share of each KPI in the general KPI (depends on whether the semester has an evaluation).
-  const shares = kpiShares(Boolean(evaluation));
+  const shares = kpiShares(Boolean(evaluation), profile);
   const componentShare = (key: ScoreSegmentKey) =>
     evaluation
-      ? `${sharePercent(segmentWeightOf(key))} del KPI mensual · ${sharePercent(shares[key])} del semestral`
-      : `${sharePercent(shares[key])} del KPI`;
+      ? `${sharePercent(segmentWeightOf(key, profile))} del KPI mensual · ${sharePercent(shares[key] ?? 0)} del semestral`
+      : `${sharePercent(shares[key] ?? 0)} del KPI`;
+  const withoutOperation = profile !== 'operativo';
+  const commercialIsKpi = KPI_PROFILES[profile].commercialIsKpi;
   const discretionary = (
     <Collapsible
       title={`Evaluación semestral del administrador · ${semesterLabel(semester)}`}
@@ -309,14 +324,52 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
 
         {discretionary}
 
-        <Collapsible
-          title="Resultados operativos · IB y MetaTrader 5"
-          icon={TrendingUp}
-          share={componentShare('scoreOperational')}
-          summary={scoreChip(record?.scoreOperational)}
-        >
-          <IbReportSection memberId={member.id} onError={onError} onScored={refresh} />
-        </Collapsible>
+        {withoutOperation && (
+          <p className="rounded-xl border border-dashed border-border px-4 py-3 text-xs text-ink/60">
+            Perfil <span className="font-semibold text-ink">{KPI_PROFILES[profile].label}</span>: KPI ={' '}
+            {KPI_PROFILES[profile].segments.map((s) => `${SEGMENT_INFO[s.key].label} ${sharePercent(s.weight)}`).join(' · ')}.
+          </p>
+        )}
+
+        {commercialIsKpi && (
+          <Collapsible
+            title="Colaboración comercial (KPI)"
+            icon={Handshake}
+            share={componentShare('scoreCommercial')}
+            summary={scoreChip(segmentValue(values, 'scoreCommercial'))}
+          >
+            <div className="space-y-2 text-xs">
+              <p className="text-ink/60">
+                Para este perfil la colaboración comercial es un KPI, no una actividad extraordinaria: cada colaboración comercial realizada en el mes
+                suma {100 / COMMERCIAL_GOAL} puntos y con {COMMERCIAL_GOAL} se llega a 100. Se registran y se marcan como realizadas en "Actividades
+                extraordinarias", tipo Colaboración comercial.
+              </p>
+              <p className="text-sm font-semibold tabular-nums">
+                {values.commercialDone ?? 0} de {COMMERCIAL_GOAL} colaboraciones comerciales realizadas en {monthLabel(period)}
+              </p>
+            </div>
+          </Collapsible>
+        )}
+
+        {withoutOperation ? (
+          <Collapsible
+            title="Resultados operativos · Recomendaciones de inversión"
+            icon={TrendingUp}
+            share={componentShare('scoreRecommendations')}
+            summary={scoreChip(segmentValue(values, 'scoreRecommendations'))}
+          >
+            <RecommendationsSection memberId={member.id} period={period} onScoreChanged={refresh} onError={onError} />
+          </Collapsible>
+        ) : (
+          <Collapsible
+            title="Resultados operativos · IB y MetaTrader 5"
+            icon={TrendingUp}
+            share={componentShare('scoreOperational')}
+            summary={scoreChip(record?.scoreOperational)}
+          >
+            <IbReportSection memberId={member.id} onError={onError} onScored={refresh} />
+          </Collapsible>
+        )}
 
         <Collapsible
           title="Tiempo en pantalla"
@@ -347,19 +400,28 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
         <Collapsible
           title="Actividades extraordinarias"
           icon={Sparkles}
-          share={`Plus: +${MAX_ACTIVITY_BONUS} / −${MAX_ACTIVITY_PENALTY} pts`}
+          share={
+            commercialIsKpi
+              ? `Plus: +${MAX_ACTIVITY_BONUS - ACTIVITY_INFO.colaboracion_comercial.maxBonus} / −${MAX_ACTIVITY_PENALTY} pts (comercial va al KPI)`
+              : `Plus: +${MAX_ACTIVITY_BONUS} / −${MAX_ACTIVITY_PENALTY} pts`
+          }
           summary={
             <span
               className={cn(
                 'rounded-full px-2 py-0.5 font-semibold tabular-nums',
-                values.scoreExtra < 0 ? 'bg-red-50 text-danger' : values.scoreExtra > 0 ? 'bg-violet-50 text-violet-700' : 'bg-border/50 text-ink',
+                extraOf(values) < 0 ? 'bg-red-50 text-danger' : extraOf(values) > 0 ? 'bg-violet-50 text-violet-700' : 'bg-border/50 text-ink',
               )}
             >
-              {values.scoreExtra > 0 ? '+' : values.scoreExtra < 0 ? '−' : '±'}
-              {Math.abs(values.scoreExtra)} pts
+              {extraOf(values) > 0 ? '+' : extraOf(values) < 0 ? '−' : '±'}
+              {Math.abs(extraOf(values))} pts
             </span>
           }
         >
+          {commercialIsKpi && (
+            <p className="mb-3 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-ink/60">
+              Para este perfil las colaboraciones comerciales cuentan en el KPI "Colaboración comercial" y no suman como plus.
+            </p>
+          )}
           <ActivitiesSection memberId={member.id} period={period} admin={admin} onScoreChanged={refresh} onError={onError} />
         </Collapsible>
 
@@ -370,10 +432,10 @@ function MemberFile({ member, members, admin, onChanged, onError }: Shared & { m
 }
 
 /** Monthly KPI at a glance: total, central KPI, each segment, the activities adjustment and the collaboration bonus. */
-function MonthSummary({ values, period, hasRecord }: { values: KpiValues & { scoreCollab?: number; scoreDiscretionary?: number | null }; period: string; hasRecord: boolean }) {
+function MonthSummary({ values, period, hasRecord }: { values: KpiRecord; period: string; hasRecord: boolean }) {
   const total = totalScore(values);
   const central = centralScore(values);
-  const extra = values.scoreExtra;
+  const extra = extraOf(values);
   const collab = values.scoreCollab ?? 0;
   return (
     <div className="space-y-3 rounded-xl border border-border p-4">
@@ -387,18 +449,22 @@ function MonthSummary({ values, period, hasRecord }: { values: KpiValues & { sco
         </span>
       </div>
       <ul className="space-y-1.5 text-xs">
-        {SCORE_SEGMENTS.map((segment) => (
-          <li key={segment.key} className="grid grid-cols-[9rem_1fr_2.5rem] items-center gap-2">
-            <span className="flex items-center gap-1.5 truncate text-ink/70">
-              <span className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: segment.color }} />
-              {segment.label}
-            </span>
-            <div className="h-1.5 overflow-hidden rounded-full bg-border/60" aria-hidden>
-              <div className="h-full rounded-full" style={{ width: `${values[segment.key]}%`, backgroundColor: segment.color }} />
-            </div>
-            <span className="text-right font-semibold tabular-nums">{values[segment.key]}</span>
-          </li>
-        ))}
+        {segmentsOf(values).map(({ key }) => {
+          const { label, color } = SEGMENT_INFO[key];
+          const value = segmentValue(values, key);
+          return (
+            <li key={key} className="grid grid-cols-[9rem_1fr_2.5rem] items-center gap-2">
+              <span className="flex items-center gap-1.5 truncate text-ink/70" title={label}>
+                <span className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: color }} />
+                {label}
+              </span>
+              <div className="h-1.5 overflow-hidden rounded-full bg-border/60" aria-hidden>
+                <div className="h-full rounded-full" style={{ width: `${value}%`, backgroundColor: color }} />
+              </div>
+              <span className="text-right font-semibold tabular-nums">{value}</span>
+            </li>
+          );
+        })}
       </ul>
       <p className="border-t border-border pt-2 text-[11px] text-ink/60">
         KPI central {central}
@@ -483,8 +549,12 @@ function EditMember({
   const [name, setName] = useState(member.name);
   const [role, setRole] = useState(member.role);
   const [stationId, setStationId] = useState(member.stationId);
-  /** '' = same department as the station. */
-  const [departmentKey, setDepartmentKey] = useState<string>(member.departmentKey ?? '');
+  /** '' = same department as the station, operating; otherwise an encoded department choice. */
+  const [department, setDepartment] = useState<string>(() => {
+    const withoutOperation = Boolean(member.withoutOperation);
+    const key = member.departmentKey ?? (withoutOperation ? findStation(member.stationId)?.department : undefined);
+    return key ? encodeDepartment({ departmentKey: key, withoutOperation }) : '';
+  });
   const [busy, setBusy] = useState(false);
 
   const freeStations = useMemo(() => {
@@ -498,7 +568,14 @@ function EditMember({
     event.preventDefault();
     setBusy(true);
     try {
-      await api(`/api/members/${member.id}`, 'PATCH', { name, role, stationId, departmentKey: departmentKey || null });
+      const choice = department ? decodeDepartment(department) : null;
+      await api(`/api/members/${member.id}`, 'PATCH', {
+        name,
+        role,
+        stationId,
+        departmentKey: choice?.departmentKey ?? null,
+        withoutOperation: choice?.withoutOperation ?? false,
+      });
       await onChanged();
       onDone();
     } catch (e) {
@@ -517,11 +594,11 @@ function EditMember({
         <input className={inputClass} value={role} onChange={(e) => setRole(e.target.value)} maxLength={80} />
       </Field>
       <Field label="Departamento">
-        <select className={inputClass} value={departmentKey} onChange={(e) => setDepartmentKey(e.target.value)}>
+        <select className={inputClass} value={department} onChange={(e) => setDepartment(e.target.value)}>
           <option value="">El del puesto ({DEPARTMENTS[findStation(stationId)?.department ?? 'ia_cfd'].short})</option>
-          {departmentsOf(areaOfStation(stationId)).map((key) => (
-            <option key={key} value={key}>
-              {DEPARTMENTS[key].label}
+          {departmentOptions(areaOfStation(stationId)).map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
             </option>
           ))}
         </select>

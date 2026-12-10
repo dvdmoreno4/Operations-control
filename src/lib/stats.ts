@@ -1,7 +1,7 @@
 // Aggregated statistics for the floor plan panels. Pure functions, shared by the UI only.
 
 import { STATIONS, type AreaKey, type DepartmentKey, type Station } from './floorplan';
-import { compliance, SCORE_SEGMENTS, totalScore, type DiscretionaryEvaluation, type KpiRecord, type Member } from './kpis';
+import { compliance, memberProfile, SEGMENT_INFO, segmentsOf, segmentValue, totalScore, type DiscretionaryEvaluation, type KpiRecord, type Member, type ScoreSegmentKey } from './kpis';
 
 /** A KPI record of one month tagged with its member. */
 export type MemberRecord = KpiRecord & { memberId: string };
@@ -34,7 +34,7 @@ export type GroupStats = {
   reporting: number;
   avgScore: number | null;
   /** Average of each score segment over the reporting stations. */
-  avgSegments: Record<(typeof SCORE_SEGMENTS)[number]['key'], number>;
+  avgSegments: Partial<Record<ScoreSegmentKey, number>>;
   pnl: number;
   volume: number;
   operations: number;
@@ -77,6 +77,9 @@ export function aggregateByMember(records: MemberRecord[], evaluations: Discreti
       scoreScreenTime: avg((r) => r.scoreScreenTime),
       scoreExtra: avg((r) => r.scoreExtra),
       scoreCollab: avg((r) => r.scoreCollab ?? 0),
+      commercialDone: avg((r) => r.commercialDone ?? 0),
+      scoreRecommendations: avg((r) => r.scoreRecommendations ?? 0),
+      profile: list[0].profile,
       scoreDiscretionary: evaluationOf.get(memberId) ?? null,
       notes: '',
     };
@@ -89,7 +92,9 @@ export function stationStats(members: Member[], records: MemberRecord[], area: A
   const recordByMember = new Map(records.map((r) => [r.memberId, r]));
   return STATIONS.filter((s) => s.area === area).map((station) => {
     const member = memberByStation.get(station.id);
-    const record = member ? recordByMember.get(member.id) : undefined;
+    const found = member ? recordByMember.get(member.id) : undefined;
+    // Each member is scored with their own KPI profile (operativo or sin operación).
+    const record = found && { ...found, profile: memberProfile(member) };
     return { station, member, department: member?.departmentKey ?? station.department, record, score: record ? totalScore(record) : null };
   });
 }
@@ -106,9 +111,7 @@ export function groupStats(stats: StationStat[]): GroupStats {
     occupied: stats.filter((s) => s.member).length,
     reporting: n,
     avgScore: n ? round1(withRecord.reduce((total, s) => total + (s.score ?? 0), 0) / n) : null,
-    avgSegments: Object.fromEntries(
-      SCORE_SEGMENTS.map((segment) => [segment.key, n ? round1(sum((r) => r[segment.key]) / n) : 0]),
-    ) as GroupStats['avgSegments'],
+    avgSegments: averageSegments(withRecord.map((s) => s.record)),
     pnl: sum((r) => r.pnl),
     volume: sum((r) => r.volume),
     operations: sum((r) => r.operationsCount),
@@ -118,6 +121,19 @@ export function groupStats(stats: StationStat[]): GroupStats {
     errors: sum((r) => r.errors),
     incidents: sum((r) => r.incidents),
   };
+}
+
+/**
+ * Average of each KPI component over the records whose profile uses it, so members sin operación never
+ * pull down the operational average. Components nobody uses are left out.
+ */
+export function averageSegments(records: KpiRecord[]): Partial<Record<ScoreSegmentKey, number>> {
+  const result: Partial<Record<ScoreSegmentKey, number>> = {};
+  for (const key of Object.keys(SEGMENT_INFO) as ScoreSegmentKey[]) {
+    const users = records.filter((r) => segmentsOf(r).some((s) => s.key === key));
+    if (users.length) result[key] = round1(users.reduce((total, r) => total + segmentValue(r, key), 0) / users.length);
+  }
+  return result;
 }
 
 export const statsOfDepartment = (stats: StationStat[], department: DepartmentKey | null) =>

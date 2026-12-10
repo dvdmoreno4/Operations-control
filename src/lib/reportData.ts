@@ -1,9 +1,9 @@
 // Data of the printable KPI report, for everyone, a department or one member. Pure functions.
 
 import { departmentsOf, DEPARTMENTS, type DepartmentKey } from './floorplan';
-import { centralScore, compliance, memberDepartment, SCORE_SEGMENTS, totalScore, type DiscretionaryEvaluation, type Member } from './kpis';
+import { centralScore, compliance, memberDepartment, memberProfile, SEGMENT_INFO, totalScore, type ScoreSegmentKey, type DiscretionaryEvaluation, type Member } from './kpis';
 import { average, isSemester, monthsOf, semesterLabel, semesterOf } from './semester';
-import { aggregateByMember, type MemberRecord } from './stats';
+import { aggregateByMember, averageSegments, type MemberRecord } from './stats';
 
 export type ReportPerson = {
   member: Member;
@@ -58,7 +58,9 @@ export function buildReport(
   const semester = mode === 'semestral' ? period : semesterOf(period);
   const scoped = members.filter(inScope);
   const ids = new Set(scoped.map((m) => m.id));
-  const own = records.filter((r) => ids.has(r.memberId));
+  // Each member's records carry their KPI profile (operativo or sin operación).
+  const profileById = new Map(scoped.map((m) => [m.id, memberProfile(m)]));
+  const own = records.filter((r) => ids.has(r.memberId)).map((r) => ({ ...r, profile: profileById.get(r.memberId) }));
 
   // The administrator's evaluation is semester-only: it enters the semester report, never a month.
   const periodRecords = mode === 'semestral' ? aggregateByMember(own, evaluations) : own.filter((r) => r.period === period);
@@ -97,7 +99,12 @@ export function buildReport(
       reporting: withRecord.length,
       avgTotal: average(withRecord.map((p) => p.total)),
       avgCentral: average(withRecord.map((p) => p.central)),
-      avgSegments: SCORE_SEGMENTS.map((s) => ({ key: s.key, label: s.label, color: s.color, value: average(withRecord.map((p) => p.record[s.key])) })),
+      // Each component averaged over the people whose KPI profile uses it.
+      avgSegments: Object.entries(averageSegments(withRecord.map((p) => p.record))).map(([key, value]) => ({
+        key,
+        ...SEGMENT_INFO[key as ScoreSegmentKey],
+        value,
+      })),
       avgExtra: average(withRecord.map((p) => p.record.scoreExtra)),
       avgCollab: average(withRecord.map((p) => p.record.scoreCollab ?? 0)),
       pnl: sum((r) => r.pnl),

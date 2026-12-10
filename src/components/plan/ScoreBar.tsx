@@ -1,5 +1,5 @@
 import { MAX_ACTIVITY_BONUS } from '../../lib/activities';
-import { centralScore, SCORE_SEGMENTS, totalScore, type KpiValues } from '../../lib/kpis';
+import { centralScore, extraOf, SEGMENT_INFO, segmentsOf, segmentValue, totalScore, type KpiRecord } from '../../lib/kpis';
 import { MAX_COLLAB_BONUS } from '../../lib/projects';
 
 const pct = (value: number) => `${Math.round(value * 10) / 10}`;
@@ -8,10 +8,11 @@ const BONUS_COLOR = '#8b5cf6';
 const COLLAB_COLOR = '#0ea5e9';
 
 /** Total score as one bar: the weighted central segments plus the activities and collaboration bonuses on top. */
-export function ScoreBar({ values }: { values: KpiValues & { scoreCollab?: number } }) {
+export function ScoreBar({ values }: { values: KpiRecord }) {
   const central = centralScore(values);
   const total = totalScore(values);
-  const extra = values.scoreExtra ?? 0;
+  const extra = extraOf(values);
+  const segments = segmentsOf(values).map(({ key, weight }) => ({ key, weight, value: segmentValue(values, key), ...SEGMENT_INFO[key] }));
   const collab = values.scoreCollab ?? 0;
   // Bar widths: what each bonus actually adds once the total is capped at 100.
   const room = Math.max(0, 100 - central);
@@ -27,11 +28,11 @@ export function ScoreBar({ values }: { values: KpiValues & { scoreCollab?: numbe
         </span>
       </div>
       <div className="flex h-3 w-full overflow-hidden rounded-full bg-border/60" role="img" aria-label={`Calificación total ${pct(total)} de 100`}>
-        {SCORE_SEGMENTS.map((segment) => (
+        {segments.map((segment) => (
           <div
             key={segment.key}
             className="h-full transition-[width] duration-300"
-            style={{ width: `${values[segment.key] * segment.weight}%`, backgroundColor: segment.color }}
+            style={{ width: `${segment.value * segment.weight}%`, backgroundColor: segment.color }}
           />
         ))}
         {extraWidth > 0 && <div className="h-full" style={{ width: `${extraWidth}%`, backgroundColor: BONUS_COLOR }} />}
@@ -44,14 +45,14 @@ export function ScoreBar({ values }: { values: KpiValues & { scoreCollab?: numbe
         {collab > 0 && <span className="font-semibold" style={{ color: COLLAB_COLOR }}> + {pct(collab)} colaboración en proyectos</span>}
       </p>
       <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {SCORE_SEGMENTS.map((segment) => (
+        {segments.map((segment) => (
           <li key={segment.key} className="rounded-lg border border-border px-3 py-2">
             <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-ink/60">
               <span className="size-2 rounded-sm" style={{ backgroundColor: segment.color }} />
               {segment.label}
             </div>
             <div className="mt-1 text-sm font-semibold tabular-nums">
-              {pct(values[segment.key])}
+              {pct(segment.value)}
               <span className="text-xs font-normal text-ink/50"> · peso {Math.round(segment.weight * 1000) / 10}%</span>
             </div>
           </li>

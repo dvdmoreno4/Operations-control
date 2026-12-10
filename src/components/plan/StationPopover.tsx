@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../../lib/apiClient';
-import { departmentsOf, DEPARTMENTS, findStation } from '../../lib/floorplan';
+import { decodeDepartment, departmentOptions, encodeDepartment } from '../../lib/departmentOptions';
+import { DEPARTMENTS, findStation } from '../../lib/floorplan';
 import type { Member } from '../../lib/kpis';
 import { Field, inputClass, primaryButton, secondaryButton } from '../ui';
 import { PLAN_VIEWBOX } from './FloorPlan';
@@ -24,7 +25,10 @@ export function StationPopover({ stationId, member, onClose, onChanged, onError 
   const ref = useRef<HTMLDivElement>(null);
   const [name, setName] = useState(member?.name ?? '');
   const [role, setRole] = useState(member?.role ?? '');
-  const [department, setDepartment] = useState<string>(member?.departmentKey ?? station?.department ?? '');
+  const [department, setDepartment] = useState<string>(() => {
+    const departmentKey = member?.departmentKey ?? station?.department;
+    return departmentKey ? encodeDepartment({ departmentKey, withoutOperation: Boolean(member?.withoutOperation) }) : '';
+  });
   const [busy, setBusy] = useState(false);
 
   // Opened from the side panel the popover can be off screen; bring it into view.
@@ -60,9 +64,11 @@ export function StationPopover({ stationId, member, onClose, onChanged, onError 
     setBusy(true);
     try {
       // The station's own department is stored as null ("same as the station").
-      const departmentKey = !station || department === station.department ? null : department;
-      if (member) await api(`/api/members/${member.id}`, 'PATCH', { name, role, departmentKey });
-      else await api('/api/members', 'POST', { stationId, name, role, departmentKey });
+      const choice = decodeDepartment(department);
+      const departmentKey = !station || choice.departmentKey === station.department ? null : choice.departmentKey;
+      const body = { name, role, departmentKey, withoutOperation: choice.withoutOperation };
+      if (member) await api(`/api/members/${member.id}`, 'PATCH', body);
+      else await api('/api/members', 'POST', { stationId, ...body });
       await onChanged();
       onClose();
     } catch (e) {
@@ -111,10 +117,10 @@ export function StationPopover({ stationId, member, onClose, onChanged, onError 
         </Field>
         <Field label="Departamento">
           <select className={inputClass} value={department} onChange={(e) => setDepartment(e.target.value)}>
-            {departmentsOf(station.area).map((key) => (
-              <option key={key} value={key}>
-                {DEPARTMENTS[key].label}
-                {key === station.department ? ' (del puesto)' : ''}
+            {departmentOptions(station.area).map(({ value, label, choice }) => (
+              <option key={value} value={value}>
+                {label}
+                {choice.departmentKey === station.department && !choice.withoutOperation ? ' (del puesto)' : ''}
               </option>
             ))}
           </select>

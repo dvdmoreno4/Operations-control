@@ -31,9 +31,17 @@ export const parseMemberName = (value: unknown) => parseText(value, 'El nombre',
 export const parseMemberRole = (value: unknown) => parseText(value, 'El cargo');
 
 /** Turns the unique-station violation into a readable 409; rethrows other errors as a 500. */
+/** "Sin operación" flag of a member: true/false, or undefined when not sent. */
+export function parseWithoutOperation(value: unknown): boolean | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'boolean') throw new ApiError(400, 'El valor "sin operación" no es válido');
+  return value;
+}
+
 export function assertWrite(error: { code?: string; message: string } | null) {
   if (!error) return;
   if (error.code === '23505') throw new ApiError(409, 'La estación ya tiene un miembro asignado');
+  if (/sin_operacion/.test(error.message)) throw new ApiError(500, 'Falta ejecutar la migración 015 en Supabase');
   console.error(error.message);
   throw new ApiError(500, 'Error de base de datos');
 }

@@ -18,15 +18,19 @@ export function activityFromRow(row: Row): MemberActivity {
   };
 }
 
-/** Recomputes the member's activities bonus for a month (YYYY-MM) and writes it to that month's KPI. */
+/**
+ * Recomputes the member's activities bonus for a month (YYYY-MM) and writes it to that month's KPI,
+ * with the number of colaboraciones comerciales done (a KPI for Operadores externos sin operación).
+ */
 export async function recomputeActivityScore(memberId: string, period: string) {
   const client = db();
   const rows = unwrap(await client.from('member_activities').select('period, kind, done').eq('member_id', memberId).eq('period', `${period}-01`)) as Row[];
-  const { net } = activityBonus(rows.map(activityFromRow), period);
-  unwrap(
-    await client
-      .from('kpi_records')
-      .upsert({ member_id: memberId, period: `${period}-01`, score_extra: net, updated_at: new Date().toISOString() })
-      .select('member_id'),
-  );
+  const activities = rows.map(activityFromRow);
+  const { net } = activityBonus(activities, period);
+  const commercialDone = activities.filter((a) => a.kind === 'colaboracion_comercial' && a.done === true).length;
+  const row = { member_id: memberId, period: `${period}-01`, score_extra: net, updated_at: new Date().toISOString() };
+  const { error } = await client.from('kpi_records').upsert({ ...row, commercial_done: commercialDone }).select('member_id');
+  // Migration 015 pending: keep the bonus, skip the count.
+  if (error && /commercial_done/.test(error.message)) unwrap(await client.from('kpi_records').upsert(row).select('member_id'));
+  else if (error) unwrap({ data: null, error });
 }
